@@ -120,7 +120,7 @@ const leftHoop = { rimX: 120, rimY: 225, rimR: 25, threeX: 120 + 310, ftX: 265, 
 
 let vsBot = false;
 let gameState = "SELECT";
-let p1Idx = 16, p2Idx = 18;
+let p1Idx = 0, p2Idx = 1;
 let p1Ready = false, p2Ready = false;
 let players = [];
 let ball = {};
@@ -142,6 +142,17 @@ function isLightHex(hex) {
   const c = parseInt(hex.slice(1), 16);
   const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
   return (r + g + b) > 540;
+}
+
+function drawRoundedRect(x, y, w, h, r) {
+  const rad = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rad, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rad);
+  ctx.arcTo(x + w, y + h, x, y + h, rad);
+  ctx.arcTo(x, y + h, x, y, rad);
+  ctx.arcTo(x, y, x + w, y, rad);
+  ctx.closePath();
 }
 
 function resetBall() {
@@ -519,6 +530,47 @@ function updateBot(bot) {
   }
 }
 
+function drawReferee() {
+  if (!referee) return;
+  const rx = referee.x, fy = FLOOR_Y, facing = referee.facing, ph = referee.walkPhase, act = referee.action;
+  const bob = act === "WALK" ? -Math.abs(Math.sin(ph)) * 4 : 0;
+  const hipY = fy - 42 + bob, shY = hipY - 36, headY = shY - 14;
+  const sw = act === "WALK" ? Math.sin(ph) * 12 : 0;
+
+  ctx.strokeStyle = "#19191e"; ctx.lineWidth = 8;
+  ctx.beginPath(); ctx.moveTo(rx - 4, hipY); ctx.lineTo(rx - sw, fy); ctx.moveTo(rx + 4, hipY); ctx.lineTo(rx + sw, fy); ctx.stroke();
+
+  drawRoundedRect(rx - 14, shY, 28, 36, 5);
+  ctx.fillStyle = "#f5f5f5"; ctx.fill();
+  ctx.strokeStyle = "#141419"; ctx.lineWidth = 3;
+  for (let sx = rx - 10; sx <= rx + 10; sx += 6) {
+    ctx.beginPath(); ctx.moveTo(sx, shY + 2); ctx.lineTo(sx, shY + 34); ctx.stroke();
+  }
+  ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.fillStyle = "#e1b991"; ctx.strokeStyle = "#1e1e1e"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(rx, headY, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  const wPos = [rx + facing * 13, headY + 3];
+  ctx.fillStyle = "#cbd5e1";
+  ctx.beginPath(); ctx.arc(wPos[0], wPos[1], 4, 0, Math.PI * 2); ctx.fill();
+  if (act === "SHOVE" || act === "SIGNAL") {
+    ctx.strokeStyle = "#ffeb3b"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(wPos[0], wPos[1], 14, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.strokeStyle = "#f5f5f5"; ctx.lineWidth = 6;
+  if (act === "SHOVE") {
+    ctx.beginPath(); ctx.moveTo(rx + facing * 6, shY + 8); ctx.lineTo(rx + facing * 34, shY + 6); ctx.stroke();
+  } else if (act === "SIGNAL") {
+    ctx.beginPath(); ctx.moveTo(rx, shY + 4); ctx.lineTo(rx, headY - 26); ctx.stroke();
+    ctx.fillStyle = "#ffeb3b"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+    ctx.fillText("FOUL! FREE THROW!", rx, headY - 36);
+  } else {
+    ctx.beginPath(); ctx.moveTo(rx + facing * 6, shY + 8); ctx.lineTo(rx + facing * 10, shY + 24); ctx.stroke();
+  }
+}
+
 function drawNet(hoop) {
   const rx = hoop.rimX, ry = hoop.rimY, rr = hoop.rimR - 3;
   const sw = hoop.netSwish, ph = hoop.netPhase;
@@ -578,11 +630,18 @@ function drawPlayer(p, holding) {
 
     ctx.fillStyle = p.poisoned ? "#6e23a5" : jersey;
     ctx.strokeStyle = p.poisoned ? "#2ed573" : trim; ctx.lineWidth = 2;
-    ctx.fillRect(Math.min(hipP[0], shP[0]), gy - torsoW / 2, Math.abs(shP[0] - hipP[0]), torsoW);
-    ctx.strokeRect(Math.min(hipP[0], shP[0]), gy - torsoW / 2, Math.abs(shP[0] - hipP[0]), torsoW);
+    drawRoundedRect(Math.min(hipP[0], shP[0]), gy - torsoW / 2, Math.abs(shP[0] - hipP[0]), torsoW, 5);
+    ctx.fill(); ctx.stroke();
 
     ctx.fillStyle = p.poisoned ? "#82cd50" : skin;
     ctx.beginPath(); ctx.arc(headP[0], headP[1], headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    // 倒地閉眼／暈眼線
+    ctx.strokeStyle = "#141414"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(headP[0] - 3, headP[1] - 3); ctx.lineTo(headP[0] + 3, headP[1] + 3);
+    ctx.moveTo(headP[0] + 3, headP[1] - 3); ctx.lineTo(headP[0] - 3, headP[1] + 3);
+    ctx.stroke();
+
     if (p.poisoned) {
       ctx.fillStyle = "#2ed573"; ctx.font = "bold 13px Arial"; ctx.textAlign = "center";
       ctx.fillText("POISONED!", headP[0], headP[1] - 26);
@@ -655,10 +714,21 @@ function drawPlayer(p, holding) {
   ctx.strokeStyle = skin; ctx.lineWidth = thick + 1;
   ctx.beginPath(); ctx.moveTo(cx, hipY); ctx.lineTo(leg1End[0], leg1End[1]); ctx.moveTo(cx, hipY); ctx.lineTo(leg2End[0], leg2End[1]); ctx.stroke();
 
+  // 球褲與圓角球衣 + 側邊滾邊條紋
   const drawW = isSpin20 ? Math.max(8, torsoW * Math.abs(spinScale)) : torsoW;
   ctx.fillStyle = jersey; ctx.strokeStyle = trim; ctx.lineWidth = 2;
-  ctx.fillRect(shCx - drawW / 2, shY, drawW, torsoH);
-  ctx.strokeRect(shCx - drawW / 2, shY, drawW, torsoH);
+  drawRoundedRect(cx - drawW / 2, hipY - 3, drawW, legLen * 0.38, 4);
+  ctx.fill(); ctx.stroke();
+
+  drawRoundedRect(shCx - drawW / 2, shY, drawW, torsoH, 6);
+  ctx.fill(); ctx.stroke();
+
+  // 左右側邊飾條，讓球衣更有層次
+  ctx.strokeStyle = trim; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(shCx - drawW / 2 + 3, shY + 5); ctx.lineTo(shCx - drawW / 2 + 3, shY + torsoH - 4);
+  ctx.moveTo(shCx + drawW / 2 - 3, shY + 5); ctx.lineTo(shCx + drawW / 2 - 3, shY + torsoH - 4);
+  ctx.stroke();
 
   if (!isSpin20 || Math.abs(spinScale) > 0.35) {
     ctx.fillStyle = isLightHex(jersey) ? "#141414" : "#ffffff";
@@ -666,8 +736,33 @@ function drawPlayer(p, holding) {
     ctx.fillText(p.number, shCx, shY + torsoH * 0.62);
   }
 
+  // 頭部、頭帶、眉毛與眼睛
   ctx.fillStyle = skin; ctx.strokeStyle = "#141414"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(shCx, headY, headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  if (!isGorilla) {
+    // 頭帶
+    ctx.strokeStyle = trim; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(shCx - headR + 1, headY - headR * 0.45); ctx.lineTo(shCx + headR - 1, headY - headR * 0.45); ctx.stroke();
+
+    // 眼睛與眼白高光（依面向偏移）
+    const eyeX = shCx + facing * (headR * 0.38);
+    const eyeY = headY - 1;
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(eyeX, eyeY, 3.6, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#111827";
+    ctx.beginPath(); ctx.arc(eyeX + facing * 1.1, eyeY, 2.0, 0, Math.PI * 2); ctx.fill();
+    // 銳利眉毛
+    ctx.strokeStyle = "#111827"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(eyeX - 4, eyeY - 4.5); ctx.lineTo(eyeX + 4, eyeY - 3.5); ctx.stroke();
+  } else {
+    // 大猩猩口鼻與紅眼
+    ctx.fillStyle = "#a57855";
+    drawRoundedRect(shCx + (facing === 1 ? 0 : -headR - 4), headY - 1, headR + 4, headR * 0.85, 5);
+    ctx.fill();
+    ctx.fillStyle = "#ff3232";
+    ctx.beginPath(); ctx.arc(shCx + facing * 5, headY - 4, 3, 0, Math.PI * 2); ctx.fill();
+  }
 
   const shPos = [shCx + facing * (drawW / 4), shY + 6];
   let handPos = [shCx + facing * 12, shY + armLen * 0.6];
@@ -759,10 +854,17 @@ function drawScene() {
     ctx.fillText(banner.text, WIDTH / 2, 112);
   }
 
+  drawReferee();
+
   for (const p of players) {
     drawPlayer(p, ball.owner === p.idx);
-    ctx.fillStyle = p.jersey;
-    ctx.fillRect(p.x - 32, FLOOR_Y + 12, 64, 18);
+    if (p.footY < 0) {
+      ctx.fillStyle = "#ffd700"; ctx.font = "bold 18px Arial"; ctx.textAlign = "center";
+      ctx.fillText(`▲ SKY HIGH #${p.number} ▲`, p.x, 155);
+    }
+
+    drawRoundedRect(p.x - 32, FLOOR_Y + 12, 64, 18, 5);
+    ctx.fillStyle = p.jersey; ctx.fill();
     ctx.fillStyle = isLightHex(p.jersey) ? "#141414" : "#ffffff";
     ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
     ctx.fillText(`[${p.pos}] #${p.number}`, p.x, FLOOR_Y + 25);
@@ -811,7 +913,8 @@ function drawSelect() {
   ]) {
     const star = ROSTER[c.idx];
     ctx.fillStyle = "#2f3640"; ctx.strokeStyle = c.ready ? "#2ed573" : c.accent; ctx.lineWidth = 4;
-    ctx.fillRect(c.x, 96, 320, 415); ctx.strokeRect(c.x, 96, 320, 415);
+    drawRoundedRect(c.x, 96, 320, 415, 12);
+    ctx.fill(); ctx.stroke();
 
     ctx.fillStyle = c.ready ? "#2ed573" : c.accent; ctx.font = "bold 18px Arial";
     ctx.fillText(`${c.label} (${c.idx + 1}/${ROSTER.length}) [${star.era}]`, c.x + 160, 126);
@@ -857,6 +960,29 @@ function stepPlay() {
     const bp = bloodParticles[i];
     bp.x += bp.vx * tScale; bp.y += bp.vy * tScale; bp.vy += GRAVITY * 0.45 * tScale; bp.life -= 1 * tScale;
     if (bp.life <= 0) bloodParticles.splice(i, 1);
+  }
+
+  if (referee) {
+    referee.timer -= 1 * tScale;
+    const victim = players[referee.victimIdx];
+    if (referee.action === "WALK") {
+      referee.walkPhase += 0.45 * tScale;
+      const targetX = victim.x - referee.facing * 26;
+      const dxR = targetX - referee.x;
+      if (Math.abs(dxR) > 6) {
+        referee.x += Math.sign(dxR) * 7.5 * tScale;
+      } else {
+        referee.action = "SHOVE";
+        victim.knockedDownTimer = 95;
+        victim.poisoned = false;
+        victim.charging = false;
+        victim.guarding = false;
+        screenShake = 10;
+      }
+    } else if (referee.action === "SHOVE" && referee.timer < 75) {
+      referee.action = "SIGNAL";
+    }
+    if (referee.timer <= 0) referee = null;
   }
 
   if (ball.owner !== null) {
@@ -1055,7 +1181,7 @@ function stepPlay() {
         players[scorerIdx].score += pts;
         players[scorerIdx].energy = Math.min(100, players[scorerIdx].energy + 35);
         ball.vx *= 0.25;
-        showBanner(`SWISH! #${players[scorerIdx].number} ${players[scorerIdx].name} +${pts} PTS!`, 80, "#f1c40f");
+        show_banner(`SWISH! #${players[scorerIdx].number} ${players[scorerIdx].name} +${pts} PTS!`, 80, "#f1c40f");
         if (players[scorerIdx].score >= WIN_SCORE) endGame(players[scorerIdx]);
         else givePossession(1 - scorerIdx);
       }
@@ -1079,29 +1205,14 @@ window.addEventListener("keydown", (e) => {
   const now = performance.now();
 
   if (gameState === "SELECT") {
-    // 1P 切換與準備（互不干擾）
-    if (e.code === "KeyA") {
-      p1Idx = (p1Idx - 1 + ROSTER.length) % ROSTER.length;
-      p1Ready = false;
-    } else if (e.code === "KeyD") {
-      p1Idx = (p1Idx + 1) % ROSTER.length;
-      p1Ready = false;
-    } else if (e.code === "KeyS" || e.code === "KeyW") {
-      p1Ready = !p1Ready;
-    }
+    if (e.code === "KeyA") { p1Idx = (p1Idx - 1 + ROSTER.length) % ROSTER.length; p1Ready = false; }
+    else if (e.code === "KeyD") { p1Idx = (p1Idx + 1) % ROSTER.length; p1Ready = false; }
+    else if (e.code === "KeyS" || e.code === "KeyW") { p1Ready = !p1Ready; }
 
-    // 2P 切換與準備（互不干擾）
-    if (e.code === "ArrowLeft") {
-      p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length;
-      p2Ready = false;
-    } else if (e.code === "ArrowRight") {
-      p2Idx = (p2Idx + 1) % ROSTER.length;
-      p2Ready = false;
-    } else if (e.code === "ArrowDown" || e.code === "ArrowUp") {
-      p2Ready = !p2Ready;
-    }
+    if (e.code === "ArrowLeft") { p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length; p2Ready = false; }
+    else if (e.code === "ArrowRight") { p2Idx = (p2Idx + 1) % ROSTER.length; p2Ready = false; }
+    else if (e.code === "ArrowDown" || e.code === "ArrowUp") { p2Ready = !p2Ready; }
 
-    // 若為單人打電腦模式，1P 準備好即直接開戰；雙人模式則兩邊都準備好或按 Enter 開戰
     if ((p1Ready && (p2Ready || vsBot)) || e.code === "Enter") {
       startMatch();
     }
