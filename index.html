@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>20 NBA Stars 1v1 Streetball</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #181e24;
+      color: #f1f5f9;
+      font-family: "Segoe UI", Arial, "Microsoft JhengHei", sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      gap: 10px;
+    }
+    .topbar {
+      width: 960px;
+      max-width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+    .btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn:hover { background: #1d4ed8; }
+    .btn.secondary { background: #334155; }
+    .btn.secondary:hover { background: #475569; }
+    canvas {
+      background: #2d3436;
+      border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+    .controls-info {
+      width: 960px;
+      max-width: 100%;
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div><strong>20 NBA Stars 1v1 Streetball</strong> — 10 Active + 10 Legends</div>
+    <div>
+      <button class="btn secondary" id="btnMode">Mode: 2P Local</button>
+      <button class="btn" id="btnRestart">Select / Restart</button>
+    </div>
+  </div>
+
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div class="controls-info">
+    1P: [A/D] Move (Double-Tap Sprint) · [W] Jump · [S] Gather &amp; Shoot / Hold Guard · [E] Steal · [Q] Skill<br/>
+    2P: [←/→] Move (Double-Tap Sprint) · [↑] Jump · [↓] Gather &amp; Shoot / Hold Guard · [.] Steal · [/] Skill
+  </div>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const WIDTH = canvas.width;
+const HEIGHT = canvas.height;
+const FLOOR_Y = HEIGHT - 45;
+const GRAVITY = 0.45;
+const WIN_SCORE = 11;
+const DOUBLE_TAP_MS = 280;
+
+const ROSTER = [
+  { name: "Shai G-A", era: "ACTIVE", pos: "PG", number: "2", jersey: "#ff6b00", trim: "#007dc3", skin: "#9b6238", h: 106, w: 28, arm: 35, speed: 6.7, jump: 12.0, shoot: 94, inside: 80, def: 85, dunkDist: 160, skillId: "REF_FOUL", skillName: "REF WHISTLE & FREE THROW" },
+  { name: "Anthony Edwards", era: "ACTIVE", pos: "SG", number: "5", jersey: "#dc2626", trim: "#ffffff", skin: "#8a5228", h: 104, w: 34, arm: 34, speed: 6.4, jump: 13.8, shoot: 88, inside: 94, def: 88, dunkDist: 225, skillId: "WINDMILL", skillName: "15-SPIN FIRE WINDMILL" },
+  { name: "Jayson Tatum", era: "ACTIVE", pos: "SF", number: "0", jersey: "#27ae60", trim: "#ffd700", skin: "#af764e", h: 114, w: 32, arm: 37, speed: 5.5, jump: 12.0, shoot: 91, inside: 86, def: 86, dunkDist: 185, skillId: "FLIP_DUNK", skillName: "720 BODY-FLIP SLAM" },
+  { name: "Nikola Jokic", era: "ACTIVE", pos: "C", number: "15", jersey: "#8b1e3f", trim: "#fec524", skin: "#e8bc98", h: 124, w: 44, arm: 41, speed: 3.7, jump: 10.2, shoot: 89, inside: 99, def: 83, dunkDist: 165, skillId: "SKY_HOOK", skillName: "COLOSSUS SKY HOOK" },
+  { name: "Giannis A.", era: "ACTIVE", pos: "PF", number: "34", jersey: "#005f2d", trim: "#f0ebd2", skin: "#7d4b26", h: 125, w: 38, arm: 45, speed: 4.5, jump: 13.0, shoot: 65, inside: 99, def: 94, dunkDist: 255, skillId: "EURO_STEP", skillName: "TITAN EURO-STEP SLAM" },
+  { name: "LeBron James", era: "ACTIVE", pos: "SF", number: "23", jersey: "#6a1b9a", trim: "#fdb927", skin: "#8d5524", h: 116, w: 36, arm: 38, speed: 5.6, jump: 12.8, shoot: 84, inside: 98, def: 89, dunkDist: 235, skillId: "TOMAHAWK", skillName: "THUNDER TOMAHAWK" },
+  { name: "Stephen Curry", era: "ACTIVE", pos: "PG", number: "30", jersey: "#006bb6", trim: "#ffc72c", skin: "#d2a179", h: 96, w: 25, arm: 29, speed: 6.6, jump: 11.2, shoot: 99, inside: 62, def: 76, dunkDist: 110, skillId: "LOGO_3PT", skillName: "METEOR LOGO 3PT RAIN" },
+  { name: "V. Wembanyama", era: "ACTIVE", pos: "C", number: "1", jersey: "#e1e6eb", trim: "#191919", skin: "#a06941", h: 140, w: 27, arm: 54, speed: 4.0, jump: 13.2, shoot: 82, inside: 95, def: 99, dunkDist: 235, skillId: "ALIEN_SNATCH", skillName: "ALIEN TITAN DOMAIN" },
+  { name: "Kevin Durant", era: "ACTIVE", pos: "PF", number: "35", jersey: "#1c1c20", trim: "#ff5555", skin: "#87522a", h: 122, w: 28, arm: 44, speed: 4.7, jump: 12.0, shoot: 97, inside: 82, def: 86, dunkDist: 185, skillId: "ONE_LEG_FADE", skillName: "75° MATRIX FADEAWAY" },
+  { name: "Luka Doncic", era: "ACTIVE", pos: "PG", number: "77", jersey: "#00b4d8", trim: "#0f2d5f", skin: "#ebbe9b", h: 112, w: 36, arm: 35, speed: 5.5, jump: 11.2, shoot: 94, inside: 85, def: 75, dunkDist: 150, skillId: "STEPBACK_3", skillName: "WARP STEPBACK 3PT" },
+
+  { name: "Michael Jordan", era: "LEGEND", pos: "SG", number: "23", jersey: "#ce1141", trim: "#0f0f0f", skin: "#87522c", h: 108, w: 31, arm: 38, speed: 6.8, jump: 14.2, shoot: 95, inside: 94, def: 96, dunkDist: 265, skillId: "SPREAD_LEGS_DUNK", skillName: "SPREAD-LEGS AIR DUNK" },
+  { name: "Kobe Bryant", era: "LEGEND", pos: "SG", number: "24", jersey: "#fdb927", trim: "#552583", skin: "#945c32", h: 108, w: 30, arm: 36, speed: 6.5, jump: 13.4, shoot: 96, inside: 90, def: 94, dunkDist: 225, skillId: "BETWEEN_LEGS_DUNK", skillName: "BETWEEN-THE-LEGS SLAM" },
+  { name: "Shaq O'Neal", era: "LEGEND", pos: "C", number: "34", jersey: "#0077c0", trim: "#f5f5f5", skin: "#764422", h: 132, w: 52, arm: 48, speed: 3.5, jump: 11.4, shoot: 55, inside: 99, def: 95, dunkDist: 220, skillId: "POST_BULLDOZE_DUNK", skillName: "LOW-POST BULLDOZE DUNK" },
+  { name: "H. Olajuwon", era: "LEGEND", pos: "C", number: "34", jersey: "#ba0c2f", trim: "#ffc72c", skin: "#734120", h: 126, w: 36, arm: 46, speed: 4.4, jump: 12.2, shoot: 86, inside: 99, def: 98, dunkDist: 210, skillId: "DREAM_SHAKE_DUNK", skillName: "10-STEP DREAM SHAKE DUNK" },
+  { name: "Allen Iverson", era: "LEGEND", pos: "PG", number: "3", jersey: "#141418", trim: "#d7a541", skin: "#925a30", h: 92, w: 23, arm: 28, speed: 7.4, jump: 12.6, shoot: 91, inside: 76, def: 86, dunkDist: 165, skillId: "ANKLE_SLIDE_SHOT", skillName: "RAPID DRIBBLE ANKLE SLIDE" },
+  { name: "Dirk Nowitzki", era: "LEGEND", pos: "PF", number: "41", jersey: "#0053bc", trim: "#c4ced4", skin: "#ecc09e", h: 126, w: 34, arm: 42, speed: 4.2, jump: 10.6, shoot: 97, inside: 90, def: 80, dunkDist: 160, skillId: "DIRK_FLAMINGO", skillName: "DIRK SKY-HIGH RAINBOW" },
+  { name: "Vince Carter", era: "LEGEND", pos: "SF", number: "15", jersey: "#753bbd", trim: "#ce1141", skin: "#8e562c", h: 108, w: 32, arm: 37, speed: 6.4, jump: 14.5, shoot: 90, inside: 92, def: 85, dunkDist: 260, skillId: "CARTER_360_WINDMILL", skillName: "VERTICAL 20-SPIN 360 DUNK" },
+  { name: "Tim Duncan", era: "LEGEND", pos: "PF", number: "21", jersey: "#2d3238", trim: "#c4ced4", skin: "#a26c44", h: 124, w: 38, arm: 44, speed: 4.3, jump: 11.2, shoot: 88, inside: 97, def: 97, dunkDist: 185, skillId: "FUNDAMENTAL_BANK", skillName: "LONG-RANGE BANK SHOT" },
+  { name: "Magic Johnson", era: "LEGEND", pos: "PG", number: "32", jersey: "#fdb927", trim: "#6a1b9a", skin: "#88522a", h: 118, w: 36, arm: 40, speed: 5.8, jump: 11.5, shoot: 87, inside: 91, def: 84, dunkDist: 180, skillId: "MAGIC_BLOOD_POISON_DUNK", skillName: "BLOOD SPIT POISON DUNK" },
+  { name: "Patrick Ewing", era: "LEGEND", pos: "C", number: "33", jersey: "#f5f5fa", trim: "#0053bc", skin: "#7a4826", h: 128, w: 42, arm: 45, speed: 4.0, jump: 11.6, shoot: 82, inside: 96, def: 94, dunkDist: 215, skillId: "EWING_GORILLA_SLAM", skillName: "GORILLA SKY-BREAKER SLAM" },
+];
+
+const rightHoop = { rimX: WIDTH - 120, rimY: 225, rimR: 25, threeX: WIDTH - 120 - 310, ftX: WIDTH - 265, boardX: WIDTH - 85, netSwish: 0, netPhase: 0 };
+const leftHoop = { rimX: 120, rimY: 225, rimR: 25, threeX: 120 + 310, ftX: 265, boardX: 75, netSwish: 0, netPhase: 0 };
+
+let vsBot = false;
+let gameState = "SELECT";
+let p1Idx = 16, p2Idx = 18;
+let p1Ready = false, p2Ready = false;
+let players = [];
+let ball = {};
+let referee = null;
+let bloodParticles = [];
+let shotClock = 24.0;
+let winnerText = "";
+let banner = { text: "", timer: 0, color: "#f1c40f" };
+let screenShake = 0;
+let botCooldown = 0;
+
+const keysDown = new Set();
+
+function showBanner(text, frames = 95, color = "#f1c40f") {
+  banner = { text, timer: frames, color };
+}
+
+function isLightHex(hex) {
+  const c = parseInt(hex.slice(1), 16);
+  const r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255;
+  return (r + g + b) > 540;
+}
+
+function resetBall() {
+  shotClock = 24.0;
+  referee = null;
+  bloodParticles = [];
+  ball = {
+    x: WIDTH / 2, y: 110, prevY: 110, vx: 0, vy: 0, r: 16,
+    owner: null, lastShooter: null, pickupCd: 0,
+    dribblePhase: 0, angle: 0, scored: false,
+    shotIs3pt: false, guaranteedMake: false, bankShot: false,
+    effectTheme: "FLAME", targetHoop: null, trail: []
+  };
+}
+
+function givePossession(idx) {
+  shotClock = 24.0;
+  ball.owner = idx;
+  ball.pickupCd = 25;
+  ball.scored = false;
+  ball.guaranteedMake = false;
+  ball.bankShot = false;
+  ball.effectTheme = "FLAME";
+  ball.targetHoop = null;
+  ball.trail = [];
+  const p = players[idx];
+  p.x = idx === 0 ? 210 : WIDTH - 210;
+  p.charging = false;
+  p.gatherSteps = 0;
+  p.power = 0;
+  p.sprinting = false;
+  p.postDrive = null;
+}
+
+function makePlayerObj(idx, id, star, x, facing, targetHoop) {
+  return {
+    idx, id, ...star,
+    x, footY: FLOOR_Y, vx: 0, vy: 0,
+    energy: 100, skillTimer: 0, stunTimer: 0,
+    knockedDownTimer: 0, poisoned: false, slideVx: 0,
+    stamina: 100, sprinting: false, sprintDir: 0,
+    lastTapDir: 0, lastTapTime: 0,
+    score: 0, power: 0, charging: false, gatherSteps: 0, gatherVx: 0,
+    guarding: false, dunkAnim: null, skillSeq: null, postDrive: null,
+    handBallPos: [x, 300], afterimages: [],
+    specialPose: null, poseTimer: 0, sgaShotPoseTimer: 0,
+    stealCd: 0, stealAnim: 0, facing, walkPhase: 0, targetHoop
+  };
+}
+
+function startMatch() {
+  players = [
+    makePlayerObj(0, "1P", ROSTER[p1Idx], 260, 1, rightHoop),
+    makePlayerObj(1, "2P", ROSTER[p2Idx], 700, -1, leftHoop)
+  ];
+  resetBall();
+  showBanner(`${players[0].name} VS ${players[1].name} — PRESS [Q] OR [/] FOR SKILL!`, 120);
+  gameState = "PLAY";
+}
+
+function isFrontcourt(p) {
+  return p.idx === 0 ? p.x >= WIDTH / 2 : p.x <= WIDTH / 2;
+}
+
+function isInPaint(p) {
+  return Math.abs(p.x - p.targetHoop.rimX) <= 230;
+}
+
+function hasDefenderInFront(p, def, maxDist = 185) {
+  const dx = (def.x - p.x) * p.facing;
+  return dx > 0 && dx <= maxDist;
+}
+
+function getTimeScale() {
+  for (const p of players) {
+    if (p.skillSeq || p.dunkAnim || p.postDrive) return 0.65;
+  }
+  return 1.0;
+}
+
+function getSpotlightPlayer() {
+  for (const p of players) {
+    if (p.skillSeq || p.dunkAnim || p.postDrive) return p;
+  }
+  for (const p of players) {
+    if (p.skillTimer > 0) return p;
+  }
+  return null;
+}
+
+function spawnBlood(x, y, dir) {
+  for (let i = 0; i < 38; i++) {
+    const ang = ((Math.random() * 40 - 22) * Math.PI) / 180;
+    const spd = 4.5 + Math.random() * 8;
+    bloodParticles.push({
+      x, y,
+      vx: Math.cos(ang) * spd * dir,
+      vy: Math.sin(ang) * spd - 1.5,
+      r: 4 + Math.random() * 5,
+      life: 28 + Math.random() * 18
+    });
+  }
+}
+
+function startSmoothDunk(p, style = "NORMAL") {
+  const hoop = p.targetHoop;
+  p.charging = false;
+  p.gatherSteps = 0;
+  p.sprinting = false;
+  p.facing = hoop.rimX > p.x ? 1 : -1;
+  p.afterimages = [];
+
+  const targetX = hoop.rimX - p.facing * 24;
+  const targetY = hoop.rimY + p.h - 8;
+  const dist = Math.abs(targetX - p.x);
+
+  let totalFrames = Math.max(20, Math.min(36, Math.floor(dist / 7.2) + 15));
+  let arcH = Math.max(38, dist * 0.25);
+
+  if (style === "EWING_GORILLA_SLAM") {
+    totalFrames = 52; arcH = 340;
+  } else if (style === "CARTER_360_WINDMILL") {
+    totalFrames = 68; arcH = Math.max(95, dist * 0.36);
+  } else if (["SPREAD_LEGS_DUNK", "BETWEEN_LEGS_DUNK", "DREAM_SHAKE_DUNK", "EWING_POWER_SLAM", "WINDMILL", "FLIP_DUNK", "EURO_STEP", "TOMAHAWK"].includes(style)) {
+    totalFrames = 44; arcH = Math.max(85, dist * 0.35);
+  }
+
+  p.dunkAnim = { frame: 0, total: totalFrames, progress: 0, startX: p.x, startY: p.footY, targetX, targetY, arcH, style };
+}
+
+function releaseSkillShot(p, skillType) {
+  const hoop = p.targetHoop;
+  const dxRim = Math.abs(hoop.rimX - p.x);
+  ball.owner = null;
+  ball.lastShooter = p.idx;
+  ball.pickupCd = 25;
+  ball.scored = false;
+  ball.guaranteedMake = true;
+  ball.bankShot = skillType === "FUNDAMENTAL_BANK";
+  ball.effectTheme = skillType === "DIRK_FLAMINGO" ? "AURORA_ICE" : "FLAME";
+  ball.targetHoop = hoop;
+  ball.shotIs3pt = skillType !== "REF_FOUL" && dxRim > 310;
+
+  let flight = 44 + dxRim * 0.025;
+  if (skillType === "DIRK_FLAMINGO") flight = 86;
+  else if (skillType === "FUNDAMENTAL_BANK") flight = 56;
+  else if (skillType === "SKY_HOOK") flight = 62;
+
+  const targetX = skillType === "FUNDAMENTAL_BANK" ? hoop.boardX : hoop.rimX;
+  const targetY = skillType === "FUNDAMENTAL_BANK" ? hoop.rimY - 22 : hoop.rimY - 8;
+  const dyRim = targetY - ball.y;
+  ball.vx = (targetX - ball.x) / flight;
+  ball.vy = (dyRim - 0.5 * GRAVITY * flight * flight) / flight;
+}
+
+function activateSkill(p) {
+  if (p.dunkAnim || p.skillSeq || p.postDrive) return;
+  if (p.energy < 100) {
+    showBanner(`#${p.number} NEED 100% ENERGY FOR SKILL!`, 45, "#94a3b8");
+    return;
+  }
+
+  const sid = p.skillId;
+  const def = players[1 - p.idx];
+  const hoop = p.targetHoop;
+  const shootDir = hoop.rimX > p.x ? 1 : -1;
+  const frontcourt = isFrontcourt(p);
+
+  if (sid === "ANKLE_SLIDE_SHOT") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
+    if (!hasDefenderInFront(p, def, 185)) return showBanner("AI SKILL REQUIRES A DEFENDER IN FRONT!", 65, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "ANKLE_SLIDE_SHOT"; p.afterimages = [];
+    showBanner("AI RAPID DRIBBLE BACK & FORTH -> ANKLE BREAKER!", 115, "#ffa502");
+    p.skillSeq = { type: "ANKLE_SLIDE_SHOT", stage: "RAPID_DRIBBLE", frame: 0, dribbleFrames: 26, jumpFrames: 34, releaseFrame: 16, released: false, knockedDone: false, shootDir, jumpVy: -11.0, stageProg: 0 };
+    return;
+  }
+
+  if (sid === "MAGIC_BLOOD_POISON_DUNK") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "MAGIC_BLOOD_POISON_DUNK"; p.afterimages = [];
+    spawnBlood(p.x + shootDir * 14, p.footY - p.h * 0.85, shootDir);
+    def.knockedDownTimer = 120; def.poisoned = true; def.slideVx = shootDir * 4.5;
+    screenShake = 12;
+    showBanner("MAGIC SPITS BLOOD! DEFENDER POISONED -> RUSH DUNK!", 120, "#e11d48");
+    p.skillSeq = { type: "MAGIC_BLOOD_POISON_DUNK", stage: "SPIT_POISON", frame: 0, spitFrames: 24, rushSpeed: shootDir * 9.5, dunkTriggerX: hoop.rimX - shootDir * 155, stageProg: 0 };
+    return;
+  }
+
+  if (sid === "DREAM_SHAKE_DUNK") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
+    if (!isInPaint(p)) return showBanner("OLAJUWON DREAM SHAKE MUST BE INSIDE THE PAINT!", 65, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "DREAM_SHAKE_DUNK"; p.afterimages = [];
+    showBanner("THE DREAM SHAKE x10 IN THE PAINT -> SLAM DUNK!", 115, "#ffa502");
+    p.skillSeq = { type: "DREAM_SHAKE_DUNK", stage: "DREAM_FOOTWORK", frame: 0, dreamFrames: 80, shootDir, stageProg: 0 };
+    return;
+  }
+
+  if (sid === "FUNDAMENTAL_BANK") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "FUNDAMENTAL_BANK"; p.afterimages = [];
+    showBanner("TIM DUNCAN LONG-RANGE BANK SHOT (100% SCORE)!", 115, "#ffa502");
+    p.skillSeq = { type: "FUNDAMENTAL_BANK", stage: "STEP", frame: 0, stepFrames: 14, jumpFrames: 36, releaseFrame: 16, released: false, stepVx: -shootDir * 3.0, jumpVy: -11.0, stageProg: 0 };
+    return;
+  }
+
+  if (sid === "POST_BULLDOZE_DUNK") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL TO BULLDOZE!`, 55, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gather_steps = 0; p.sprinting = false; p.facing = shootDir; p.afterimages = [];
+    p.postDrive = { driveVx: shootDir * 6.8, targetX: hoop.rimX - shootDir * 85, knockedDefender: false };
+    show_banner("SHAQ BULLDOZE! DRIVING TO PAINT & KNOCKING DOWN DEFENDER!", 110, "#ffa502");
+    return;
+  }
+
+  if (["EWING_GORILLA_SLAM", "SPREAD_LEGS_DUNK", "BETWEEN_LEGS_DUNK", "CARTER_360_WINDMILL", "EWING_POWER_SLAM", "TOMAHAWK", "WINDMILL", "EURO_STEP", "FLIP_DUNK"].includes(sid)) {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL TO DUNK!`, 55, "#ff6b81");
+    if (!frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT TO USE DUNK SKILL!`, 65, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false;
+    if (sid === "EURO_STEP") p.x = Math.max(60, Math.min(WIDTH - 60, p.x + shootDir * 85));
+    show_banner(`ULTRA SKILL: #${p.number} ${p.skillName}!`, 110, "#ffa502");
+    startSmoothDunk(p, sid);
+    return;
+  }
+
+  if (sid === "REF_FOUL") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL TO DRAW A FOUL!`, 55, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "FREE_THROW";
+    referee = { x: Math.max(50, Math.min(WIDTH - 50, def.x - shootDir * 85)), facing: shootDir, walkPhase: 0, action: "WALK", timer: 115, victimIdx: def.idx };
+    p.skillSeq = { type: "REF_FOUL", stage: "WAIT_REF", frame: 0, waitFrames: 48, jumpFrames: 30, releaseFrame: 14, released: false, ftX: hoop.ftX, jumpVy: -8.5, stageProg: 0 };
+    show_banner("FOUL CALLED! REFEREE KNOCKS DEFENDER DOWN -> FREE THROW!", 120, "#ffeb3b");
+    return;
+  }
+
+  if (["SKY_HOOK", "ONE_LEG_FADE", "STEPBACK_3", "LEAN_JUMPER"].includes(sid)) {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
+    if (sid !== "STEPBACK_3" && !frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT!`, 65, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = sid; p.afterimages = [];
+    p.skillSeq = { type: sid, stage: "STEP", frame: 0, stepFrames: 16, jumpFrames: 36, releaseFrame: 18, released: false, stepVx: -shootDir * 5.0, jumpVy: -11.2, stageProg: 0 };
+    show_banner(`ULTRA MOVE: #${p.number} ${p.skillName} (100% SCORE)!`, 115, "#ffa502");
+    return;
+  }
+
+  p.energy = 0;
+  p.skillTimer = 330;
+  show_banner(`AWAKENED: #${p.number} ${p.skillName}!`, 110, "#ffa502");
+}
+
+function triggerOffense(p) {
+  if (p.dunkAnim || p.skillSeq || p.postDrive) return;
+  const hoop = p.targetHoop;
+  const def = players[1 - p.idx];
+  const dxRim = Math.abs(p.x - hoop.rimX);
+  const distRim = Math.hypot(p.x - hoop.rimX, (p.footY - p.h) - hoop.rimY);
+  const isAir = p.footY < FLOOR_Y - 10;
+
+  if (isAir && distRim < p.dunkDist) {
+    startSmoothDunk(p, "NORMAL");
+    return;
+  }
+
+  p.charging = false;
+  p.gatherSteps = 0;
+  if (p.name === "Shai G-A") {
+    p.sgaShotPoseTimer = 26;
+    if (p.footY >= FLOOR_Y - 2) p.vy = -8.2;
+  }
+
+  const distDef = Math.hypot(p.x - def.x, p.footY - def.footY);
+  const defReach = def.arm * (def.skillTimer > 0 && def.skillId === "ALIEN_SNATCH" ? 1.85 : 1.0);
+  const contested = def.guarding && def.knockedDownTimer === 0 && distDef < defReach + 55;
+  const is3pt = dxRim > 310;
+  const currySkill = p.skillTimer > 0 && p.skillId === "LOGO_3PT";
+  const shootDir = hoop.rimX > p.x ? 1 : -1;
+  p.facing = shootDir;
+
+  ball.owner = null;
+  ball.lastShooter = p.idx;
+  ball.pickupCd = 22;
+  ball.scored = false;
+  ball.shotIs3pt = is3pt;
+  ball.guaranteedMake = currySkill;
+  ball.bankShot = false;
+  ball.effectTheme = "FLAME";
+  ball.targetHoop = hoop;
+
+  const flight = 44 + dxRim * 0.032;
+  if (currySkill) {
+    const dyRim = (hoop.rimY - 8) - ball.y;
+    ball.vx = (hoop.rimX - ball.x) / flight;
+    ball.vy = (dyRim - 0.5 * GRAVITY * flight * flight) / flight;
+    p.power = 0;
+    return;
+  }
+
+  const idealVx = dxRim / flight;
+  const dyRim = hoop.rimY - (p.footY - p.h);
+  const idealVy = (dyRim - 0.5 * GRAVITY * flight * flight) / flight;
+  const powerErr = (p.power - 0.62) * 3.5;
+  const assist = Math.max(0, (p.shoot - 55) / 48);
+  let inaccuracy = Math.max(0.08, (100 - p.shoot) * 0.04);
+  if (dxRim > 480 && p.shoot < 95) inaccuracy += 1.6;
+  if (contested) {
+    inaccuracy += (def.def / 100) * 1.4;
+    show_banner(`CONTESTED SHOT! (#${def.number})`, 70, "#ff6b81");
+  }
+
+  ball.vx = (idealVx + powerErr * (1 - assist) + (Math.random() * 2 - 1) * inaccuracy) * shootDir;
+  ball.vy = idealVy + (Math.random() * 2 - 1) * inaccuracy * 0.6;
+  p.power = 0;
+}
+
+function trySteal(def) {
+  if (def.knockedDownTimer > 0 || def.stealCd > 0 || def.dunkAnim || def.skillSeq) return;
+  def.stealCd = 35;
+  def.stealAnim = 14;
+  if (ball.owner === null || ball.owner === def.idx) return;
+  const atk = players[ball.owner];
+  if (atk.dunkAnim || atk.skillSeq || atk.postDrive) return;
+  if (Math.hypot(def.x - atk.x, def.footY - atk.footY) < def.arm + 60) {
+    const chance = Math.max(0.2, Math.min(0.8, 0.42 + (def.def - atk.inside * 0.35 - 40) * 0.01));
+    if (Math.random() < chance) {
+      atk.charging = false; atk.gatherSteps = 0; atk.power = 0;
+      ball.owner = null; ball.pickupCd = 26; ball.vy = -7.5; ball.vx = def.facing * 5.5;
+      def.energy = Math.min(100, def.energy + 25);
+      show_banner(`CLEAN STEAL BY #${def.number} ${def.name}!`, 80, "#2ed573");
+    }
+  }
+}
+
+function handleTap(p, dir, now) {
+  if (p.charging || p.stunTimer > 0 || p.knockedDownTimer > 0) return;
+  if (p.lastTapDir === dir && now - p.lastTapTime <= DOUBLE_TAP_MS && p.stamina > 15) {
+    p.sprinting = true;
+    p.sprintDir = dir;
+  }
+  p.lastTapDir = dir;
+  p.lastTapTime = now;
+}
+
+function endGame(winner) {
+  winnerText = `MVP WINNER: #${winner.number} ${winner.name} (${players[0].score} - ${players[1].score})`;
+  gameState = "GAMEOVER";
+}
+
+function updateBot(bot) {
+  if (!vsBot || gameState !== "PLAY" || bot.knockedDownTimer > 0 || bot.skillSeq || bot.dunkAnim || bot.postDrive) return;
+  if (botCooldown > 0) { botCooldown--; return; }
+  const hoop = bot.targetHoop;
+  const dx = hoop.rimX - bot.x;
+  const dir = dx > 0 ? 1 : -1;
+
+  keysDown.delete("ArrowLeft"); keysDown.delete("ArrowRight"); keysDown.delete("ArrowUp");
+  if (ball.owner === bot.idx) {
+    if (bot.energy >= 100 && Math.random() < 0.04) {
+      activateSkill(bot);
+      return;
+    }
+    if (Math.abs(dx) > 160) {
+      keysDown.add(dir > 0 ? "ArrowRight" : "ArrowLeft");
+    } else if (!bot.charging && Math.random() < 0.05) {
+      bot.charging = true; bot.facing = dir;
+      if (bot.footY >= FLOOR_Y) bot.vy = -bot.jump * 0.9;
+    } else if (bot.charging && bot.power > 0.55) {
+      triggerOffense(bot);
+      botCooldown = 25;
+    }
+  } else {
+    const targetX = ball.owner !== null ? players[ball.owner].x : ball.x;
+    if (Math.abs(targetX - bot.x) > 35) {
+      keysDown.add(targetX > bot.x ? "ArrowRight" : "ArrowLeft");
+    }
+    if (ball.owner === 0 && Math.abs(players[0].x - bot.x) < 90 && Math.random() < 0.04) {
+      trySteal(bot);
+    }
+  }
+}
+
+function drawNet(hoop) {
+  const rx = hoop.rimX, ry = hoop.rimY, rr = hoop.rimR - 3;
+  const sw = hoop.netSwish, ph = hoop.netPhase;
+  const netLen = 36 - sw * 14;
+  const swayB = Math.sin(ph) * sw * 18;
+  const swayM = Math.sin(ph - 0.8) * sw * 10;
+
+  const tl = [rx - rr, ry + 2], tr = [rx + rr, ry + 2];
+  const ml = [rx - rr * 0.78 + swayM, ry + netLen * 0.5], mr = [rx + rr * 0.78 + swayM, ry + netLen * 0.5];
+  const bl = [rx - rr * 0.62 + swayB, ry + netLen], br = [rx + rr * 0.62 + swayB, ry + netLen];
+
+  ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 2;
+  for (const [a, b] of [[tl, ml], [ml, bl], [tr, mr], [mr, br]]) {
+    ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+  }
+  const cols = 4;
+  for (let i = 0; i < cols; i++) {
+    const t0 = i / cols, t1 = (i + 1) / cols;
+    const pt0 = [tl[0] + (tr[0] - tl[0]) * t0, tl[1]], pt1 = [tl[0] + (tr[0] - tl[0]) * t1, tl[1]];
+    const pm0 = [ml[0] + (mr[0] - ml[0]) * t0, ml[1]], pm1 = [ml[0] + (mr[0] - ml[0]) * t1, ml[1]];
+    const pb0 = [bl[0] + (br[0] - bl[0]) * t0, bl[1]], pb1 = [bl[0] + (br[0] - bl[0]) * t1, bl[1]];
+    for (const [a, b] of [[pt0, pm1], [pt1, pm0], [pm0, pb1], [pm1, pb0]]) {
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+  }
+}
+
+function drawPlayer(p, holding) {
+  const cx = p.x, footY = p.footY, facing = p.facing, phase = p.walkPhase;
+  const isAir = footY < FLOOR_Y - 2;
+  const isSpin20 = p.dunkAnim && p.dunkAnim.style === "CARTER_360_WINDMILL";
+  const isGorilla = p.dunkAnim && p.dunkAnim.style === "EWING_GORILLA_SLAM";
+
+  let scale = 1.0;
+  if (isGorilla) scale = 1.55;
+  else if (p.dunkAnim && p.dunkAnim.style === "EURO_STEP") scale = 1.65;
+  else if (p.postDrive && p.skillId === "POST_BULLDOZE_DUNK") scale = 1.25;
+  else if (p.skillTimer > 0 && p.skillId === "ALIEN_SNATCH") scale = 1.42;
+
+  const totalH = p.h * scale, torsoW = p.w * scale;
+  const armLen = p.arm * scale * (p.skillTimer > 0 && p.skillId === "ALIEN_SNATCH" ? 1.35 : 1.0);
+  const legLen = totalH * 0.42, torsoH = totalH * 0.36, headR = Math.max(11, totalH * 0.12);
+  const skin = isGorilla ? "#4e301c" : p.skin;
+  const jersey = isGorilla ? "#3e2616" : p.jersey;
+  const trim = isGorilla ? "#ffd700" : p.trim;
+  const thick = Math.max(6, Math.floor(torsoW / 5));
+
+  if (p.knockedDownTimer > 0) {
+    const gy = FLOOR_Y - 12;
+    const legEnd = [cx - facing * legLen, gy + 2];
+    const hipP = [cx - facing * 12, gy];
+    const shP = [cx + facing * (torsoH - 10), gy];
+    const headP = [shP[0] + facing * (headR + 2), gy - 2];
+
+    ctx.strokeStyle = skin; ctx.lineWidth = thick + 1;
+    ctx.beginPath(); ctx.moveTo(hipP[0], hipP[1]); ctx.lineTo(legEnd[0], legEnd[1]); ctx.stroke();
+
+    ctx.fillStyle = p.poisoned ? "#6e23a5" : jersey;
+    ctx.strokeStyle = p.poisoned ? "#2ed573" : trim; ctx.lineWidth = 2;
+    ctx.fillRect(Math.min(hipP[0], shP[0]), gy - torsoW / 2, Math.abs(shP[0] - hipP[0]), torsoW);
+    ctx.strokeRect(Math.min(hipP[0], shP[0]), gy - torsoW / 2, Math.abs(shP[0] - hipP[0]), torsoW);
+
+    ctx.fillStyle = p.poisoned ? "#82cd50" : skin;
+    ctx.beginPath(); ctx.arc(headP[0], headP[1], headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    if (p.poisoned) {
+      ctx.fillStyle = "#2ed573"; ctx.font = "bold 13px Arial"; ctx.textAlign = "center";
+      ctx.fillText("POISONED!", headP[0], headP[1] - 26);
+    }
+    return;
+  }
+
+  for (let i = 0; i < p.afterimages.length; i++) {
+    const [ax, ay] = p.afterimages[i];
+    ctx.strokeStyle = p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (p.sprinting ? "#3498db" : "#ffb400");
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ax, ay - totalH * 0.5, torsoW * (0.35 + i * 0.08), 0, Math.PI * 2); ctx.stroke();
+  }
+
+  if (p.specialPose === "DIRK_FLAMINGO") {
+    const rr = totalH * 0.65;
+    ctx.strokeStyle = "#00f5ff"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(cx, footY - totalH * 0.55, rr, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#be6eff"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(cx, footY - totalH * 0.55, rr + 8, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  const spinScale = isSpin20 ? Math.cos(p.dunkAnim.progress * 20 * Math.PI * 2) : 1.0;
+
+  if (p.dunkAnim && p.dunkAnim.style === "FLIP_DUNK") {
+    const ang = p.dunkAnim.progress * Math.PI * 4 * facing;
+    const cy = footY - totalH * 0.55;
+    const rot = (dx, dy) => [cx + dx * Math.cos(ang) - dy * Math.sin(ang), cy + dx * Math.sin(ang) + dy * Math.cos(ang)];
+    const hipP = rot(0, torsoH * 0.45), shP = rot(0, -torsoH * 0.45), headP = rot(0, -torsoH * 0.45 - headR - 2);
+    const handP = rot(facing * 14, -torsoH * 0.45 - headR - armLen * 0.85);
+    ctx.strokeStyle = jersey; ctx.lineWidth = torsoW;
+    ctx.beginPath(); ctx.moveTo(hipP[0], hipP[1]); ctx.lineTo(shP[0], shP[1]); ctx.stroke();
+    ctx.strokeStyle = skin; ctx.lineWidth = thick;
+    ctx.beginPath(); ctx.moveTo(shP[0], shP[1]); ctx.lineTo(handP[0], handP[1]); ctx.stroke();
+    ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(headP[0], headP[1], headR, 0, Math.PI * 2); ctx.fill();
+    p.handBallPos = handP;
+    return;
+  }
+
+  const crouch = p.guarding && !isAir ? 8 : 0;
+  const bob = phase > 0 && !isAir ? -Math.abs(Math.sin(phase)) * (p.sprinting ? 7 : 5) : 0;
+  let leanX = 0;
+  if (isSpin20) leanX = 0;
+  else if (p.dunkAnim) leanX = facing * Math.sin(p.dunkAnim.progress * Math.PI) * 16;
+  else if (p.name === "Shai G-A" && (p.charging || p.sgaShotPoseTimer > 0)) leanX = facing * 13;
+  else if (p.specialPose === "DIRK_FLAMINGO") leanX = -facing * 38;
+  else if (["ANKLE_SLIDE_SHOT", "MAGIC_BLOOD_POISON_DUNK"].includes(p.specialPose)) leanX = -facing * 24;
+  else if (p.specialPose === "SKY_HOOK") leanX = -facing * 15;
+  else if (p.sprinting && Math.abs(p.vx) > 0.1) leanX = facing * 9;
+
+  const hipY = footY - legLen + crouch + bob;
+  const shY = hipY - torsoH;
+  const shCx = cx + leanX;
+  const headY = shY - headR - 2;
+
+  let leg1End = [cx, footY], leg2End = [cx, footY];
+  if (isSpin20) {
+    const sp = 12 * spinScale;
+    leg1End = [cx - sp, footY]; leg2End = [cx + sp, footY];
+  } else if (p.dunkAnim && p.dunkAnim.style === "SPREAD_LEGS_DUNK") {
+    const sp = legLen * 0.72;
+    leg1End = [cx - facing * sp, footY - 10]; leg2End = [cx + facing * sp, footY - 16];
+  } else if (p.specialPose === "DIRK_FLAMINGO") {
+    leg1End = [cx - facing * 16, footY]; leg2End = [cx + facing * 26, hipY + legLen * 0.35];
+  } else {
+    const sw = phase > 0 && !isAir ? Math.sin(phase) * legLen * (p.sprinting ? 0.52 : 0.36) : (isAir ? 14 : 0);
+    leg1End = [cx - sw, footY]; leg2End = [cx + sw, footY];
+  }
+
+  ctx.strokeStyle = skin; ctx.lineWidth = thick + 1;
+  ctx.beginPath(); ctx.moveTo(cx, hipY); ctx.lineTo(leg1End[0], leg1End[1]); ctx.moveTo(cx, hipY); ctx.lineTo(leg2End[0], leg2End[1]); ctx.stroke();
+
+  const drawW = isSpin20 ? Math.max(8, torsoW * Math.abs(spinScale)) : torsoW;
+  ctx.fillStyle = jersey; ctx.strokeStyle = trim; ctx.lineWidth = 2;
+  ctx.fillRect(shCx - drawW / 2, shY, drawW, torsoH);
+  ctx.strokeRect(shCx - drawW / 2, shY, drawW, torsoH);
+
+  if (!isSpin20 || Math.abs(spinScale) > 0.35) {
+    ctx.fillStyle = isLightHex(jersey) ? "#141414" : "#ffffff";
+    ctx.font = "bold 14px Arial"; ctx.textAlign = "center";
+    ctx.fillText(p.number, shCx, shY + torsoH * 0.62);
+  }
+
+  ctx.fillStyle = skin; ctx.strokeStyle = "#141414"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(shCx, headY, headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  const shPos = [shCx + facing * (drawW / 4), shY + 6];
+  let handPos = [shCx + facing * 12, shY + armLen * 0.6];
+
+  if (p.dunkAnim) {
+    const prog = p.dunkAnim.progress, st = p.dunkAnim.style;
+    if (st === "CARTER_360_WINDMILL") {
+      handPos = [cx + spinScale * armLen * 0.7, headY - armLen * 0.75];
+      ctx.fillStyle = "#ffd700"; ctx.font = "bold 13px Arial"; ctx.textAlign = "center";
+      ctx.fillText(`20x 360° (${Math.min(20, Math.floor(prog * 20) + 1)}/20)`, cx, headY - 26);
+    } else if (st === "BETWEEN_LEGS_DUNK") {
+      handPos = prog < 0.5 ? [cx - facing * 14 + facing * (prog * 2) * 28, hipY + legLen * 0.52] : [shCx + facing * ((prog - 0.5) * 2) * armLen * 0.9, headY - ((prog - 0.5) * 2) * armLen * 0.7];
+    } else if (st === "WINDMILL") {
+      const ang = prog * 15 * Math.PI * 2 - Math.PI / 2;
+      handPos = [shPos[0] + Math.cos(ang) * armLen * 1.35 * facing, shPos[1] + Math.sin(ang) * armLen * 1.35];
+    } else {
+      handPos = [shCx + facing * armLen * 0.85, headY - armLen * 0.65];
+    }
+    p.handBallPos = handPos;
+  } else if (p.specialPose === "SKY_HOOK") {
+    const prog = p.skillSeq ? p.skillSeq.stageProg : 1;
+    const ang = -Math.PI * 0.05 - prog * Math.PI * 0.45;
+    const gArm = armLen * 2.35;
+    handPos = [shCx + facing * Math.cos(ang) * gArm * 0.5, shY - Math.abs(Math.sin(ang)) * gArm];
+    p.handBallPos = handPos;
+  } else if (p.charging || p.sgaShotPoseTimer > 0 || p.skillSeq) {
+    handPos = [shCx + facing * 12, headY - armLen * 0.65];
+    p.handBallPos = handPos;
+  } else if (holding) {
+    handPos = [shCx + facing * armLen * 0.55, hipY + Math.abs(Math.sin(ball.dribblePhase)) * 10];
+  }
+
+  ctx.strokeStyle = skin; ctx.lineWidth = thick;
+  ctx.beginPath(); ctx.moveTo(shPos[0], shPos[1]); ctx.lineTo(handPos[0], handPos[1]); ctx.stroke();
+}
+
+function drawScene() {
+  const shakeX = screenShake > 0 ? (Math.random() * 14 - 7) : 0;
+  const shakeY = screenShake > 0 ? (Math.random() * 14 - 7) : 0;
+  if (screenShake > 0) screenShake--;
+
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+  ctx.fillStyle = "#2d3436";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  ctx.strokeStyle = "#4b555a"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(WIDTH / 2, 100); ctx.lineTo(WIDTH / 2, FLOOR_Y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(WIDTH / 2, FLOOR_Y, 60, 0, Math.PI * 2); ctx.stroke();
+
+  ctx.fillStyle = "#d6a266";
+  ctx.fillRect(0, FLOOR_Y, WIDTH, HEIGHT - FLOOR_Y);
+
+  ctx.strokeStyle = "#e74c3c"; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.moveTo(leftHoop.threeX, FLOOR_Y); ctx.lineTo(leftHoop.threeX, FLOOR_Y + 14); ctx.moveTo(rightHoop.threeX, FLOOR_Y); ctx.lineTo(rightHoop.threeX, FLOOR_Y + 14); ctx.stroke();
+
+  for (const h of [leftHoop, rightHoop]) {
+    drawNet(h);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(h.boardX - 5, 145, 10, 100);
+    ctx.strokeStyle = "#e67e22"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(h.rimX - h.rimR, h.rimY); ctx.lineTo(h.rimX + h.rimR, h.rimY); ctx.stroke();
+  }
+
+  const spot = getSpotlightPlayer();
+  if (spot) {
+    const fx = spot.x, fy = Math.max(30, spot.footY - spot.h * 0.55);
+    ctx.fillStyle = "rgba(10, 14, 24, 0.45)";
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+    ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(fx, fy, 118, 0, Math.PI * 2); ctx.stroke();
+  }
+
+  ctx.fillStyle = "#ffffff"; ctx.font = "bold 24px Arial"; ctx.textAlign = "center";
+  ctx.fillText(`#${players[0].number} ${players[0].name}  ${players[0].score}  |  24s: ${Math.ceil(shotClock)}  |  ${players[1].score}  #${players[1].number} ${players[1].name}`, WIDTH / 2, 34);
+
+  for (const [idx, bx] of [[0, 30], [1, WIDTH - 250]]) {
+    const p = players[idx];
+    ctx.fillStyle = "#1e1e1e"; ctx.fillRect(bx, 52, 220, 12);
+    ctx.fillStyle = p.energy >= 100 ? "#f1c40f" : "#2ed573";
+    ctx.fillRect(bx, 52, 220 * (p.energy / 100), 12);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 12px Arial"; ctx.textAlign = "left";
+    ctx.fillText(`${idx === 0 ? "[Q]" : "[/]"} ${p.skillName}: ${Math.floor(p.energy)}%`, bx, 76);
+  }
+
+  if (banner.timer > 0) {
+    banner.timer--;
+    ctx.fillStyle = banner.color; ctx.font = "bold 18px Arial"; ctx.textAlign = "center";
+    ctx.fillText(banner.text, WIDTH / 2, 112);
+  }
+
+  for (const p of players) {
+    drawPlayer(p, ball.owner === p.idx);
+    ctx.fillStyle = p.jersey;
+    ctx.fillRect(p.x - 32, FLOOR_Y + 12, 64, 18);
+    ctx.fillStyle = isLightHex(p.jersey) ? "#141414" : "#ffffff";
+    ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
+    ctx.fillText(`[${p.pos}] #${p.number}`, p.x, FLOOR_Y + 25);
+
+    ctx.fillStyle = "#282828"; ctx.fillRect(p.x - 32, FLOOR_Y + 33, 64, 5);
+    ctx.fillStyle = p.sprinting ? "#3498db" : "#2ecc71";
+    ctx.fillRect(p.x - 32, FLOOR_Y + 33, 64 * (p.stamina / 100), 5);
+  }
+
+  for (const bp of bloodParticles) {
+    ctx.fillStyle = "#dc2626";
+    ctx.beginPath(); ctx.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  if (ball.owner === null && ball.guaranteedMake) {
+    for (let i = 0; i < ball.trail.length; i++) {
+      const [tx, ty] = ball.trail[i];
+      ctx.fillStyle = ball.effectTheme === "AURORA_ICE" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (i % 2 === 0 ? "#ff4757" : "#ffd700");
+      ctx.beginPath(); ctx.arc(tx, ty, ball.r * ((i + 1) / 14) * 1.2, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  ctx.fillStyle = ball.effectTheme === "AURORA_ICE" ? "#00f5ff" : (ball.shotIs3pt ? "#ff4757" : "#e67e22");
+  ctx.strokeStyle = "#1e1e1e"; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawSelect() {
+  ctx.fillStyle = "#1e272e";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = "#f1c40f"; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
+  ctx.fillText("20 NBA STARS (10 ACTIVE + 10 LEGENDS)", WIDTH / 2, 42);
+  ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px Arial";
+  ctx.fillText("1P: [A/D] Switch, [S] Ready   |   2P: [←/→] Switch, [↓] Ready   |   [ENTER] Start", WIDTH / 2, 74);
+
+  for (const c of [
+    { label: "PLAYER 1", idx: p1Idx, ready: p1Ready, x: 100, accent: "#ff4757", facing: 1 },
+    { label: "PLAYER 2", idx: p2Idx, ready: p2Ready, x: 540, accent: "#1e90ff", facing: -1 }
+  ]) {
+    const star = ROSTER[c.idx];
+    ctx.fillStyle = "#2f3640"; ctx.strokeStyle = c.ready ? "#2ed573" : c.accent; ctx.lineWidth = 4;
+    ctx.fillRect(c.x, 96, 320, 415); ctx.strokeRect(c.x, 96, 320, 415);
+
+    ctx.fillStyle = c.ready ? "#2ed573" : c.accent; ctx.font = "bold 18px Arial";
+    ctx.fillText(`${c.label} (${c.idx + 1}/${ROSTER.length}) [${star.era}]`, c.x + 160, 126);
+
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 20px Arial";
+    ctx.fillText(`< #${star.number} ${star.name} >`, c.x + 160, 158);
+
+    const preview = makePlayerObj(0, "", star, c.x + 160, c.facing, rightHoop);
+    preview.footY = 345;
+    drawPlayer(preview, false);
+
+    ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 13px Arial";
+    ctx.fillText(`[${star.pos}] SPD: ${star.speed} | 3PT: ${star.shoot} | DUNK: ${star.dunkDist}px`, c.x + 160, 376);
+    ctx.fillStyle = "#f1c40f";
+    ctx.fillText(`SKILL: ${star.skillName}`, c.x + 160, 402);
+
+    ctx.fillStyle = c.ready ? "#2ed573" : "#94a3b8"; ctx.font = "bold 20px Arial";
+    ctx.fillText(c.ready ? "READY!" : "Choosing...", c.x + 160, 455);
+  }
+}
+
+function drawGameOver() {
+  ctx.fillStyle = "#192026";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillStyle = "#f1c40f"; ctx.font = "bold 30px Arial"; ctx.textAlign = "center";
+  ctx.fillText("GAME OVER - 11 PTS REACHED!", WIDTH / 2, 165);
+  ctx.fillStyle = "#2ed573"; ctx.font = "bold 24px Arial";
+  ctx.fillText(winnerText, WIDTH / 2, 230);
+  ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 18px Arial";
+  ctx.fillText("Press [R] to Rematch  |  Click 'Select / Restart' above", WIDTH / 2, 310);
+}
+
+function stepPlay() {
+  const tScale = getTimeScale();
+  const dt = (1 / 60) * tScale;
+
+  for (const h of [leftHoop, rightHoop]) {
+    if (h.netSwish > 0.01) { h.netPhase += 0.38 * tScale; h.netSwish *= Math.pow(0.94, tScale); }
+    else h.netSwish = 0;
+  }
+
+  for (let i = bloodParticles.length - 1; i >= 0; i--) {
+    const bp = bloodParticles[i];
+    bp.x += bp.vx * tScale; bp.y += bp.vy * tScale; bp.vy += GRAVITY * 0.45 * tScale; bp.life -= 1 * tScale;
+    if (bp.life <= 0) bloodParticles.splice(i, 1);
+  }
+
+  if (ball.owner !== null) {
+    const holder = players[ball.owner];
+    if (!holder.dunkAnim && !holder.skillSeq && !holder.postDrive) {
+      shotClock -= dt;
+      if (shotClock <= 0) {
+        showBanner(`24-SEC VIOLATION ON #${holder.number}!`, 85, "#ff4757");
+        givePossession(1 - ball.owner);
+      }
+    }
+  }
+
+  updateBot(players[1]);
+
+  for (const p of players) {
+    const def = players[1 - p.idx];
+    if (p.stealCd > 0) p.stealCd -= 1 * tScale;
+    if (p.stealAnim > 0) p.stealAnim -= 1 * tScale;
+    if (p.skillTimer > 0) p.skillTimer -= 1 * tScale;
+    if (p.sgaShotPoseTimer > 0) p.sgaShotPoseTimer -= 1 * tScale;
+    if (p.poseTimer > 0) { p.poseTimer -= 1 * tScale; if (p.poseTimer <= 0 && !p.skillSeq) p.specialPose = null; }
+
+    if (p.knockedDownTimer > 0) {
+      p.knockedDownTimer -= 1 * tScale;
+      if (p.knockedDownTimer <= 0) p.poisoned = false;
+      if (Math.abs(p.slideVx) > 0.2) { p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.slideVx * tScale)); p.slideVx *= Math.pow(0.90, tScale); }
+      p.vy += GRAVITY * t_scale; p.footY += p.vy * t_scale;
+      if (p.footY >= FLOOR_Y) { p.footY = FLOOR_Y; p.vy = 0; }
+      continue;
+    }
+
+    if (p.postDrive) {
+      p.x = Math.max(65, Math.min(WIDTH - 65, p.x + p.postDrive.driveVx * tScale));
+      p.walkPhase += 0.42 * t_scale;
+      if (!p.postDrive.knockedDefender && Math.abs(def.x - p.x) < 54) {
+        p.postDrive.knockedDefender = true; def.knockedDownTimer = 90; def.poisoned = false; def.slideVx = p.facing * 8;
+        screenShake = 12;
+      }
+      if (Math.abs(p.x - p.postDrive.targetX) < 16 || (p.facing === 1 && p.x >= p.postDrive.targetX) || (p.facing === -1 && p.x <= p.postDrive.targetX)) {
+        p.postDrive = null; p.vy = -11.5; startSmoothDunk(p, "EWING_POWER_SLAM");
+      }
+      continue;
+    }
+
+    if (p.skillSeq) {
+      const seq = p.skillSeq;
+      seq.frame += 1 * t_scale;
+      if (Math.floor(seq.frame) % 2 === 0 && seq.type !== "REF_FOUL") {
+        p.afterimages.push([p.x, p.footY]);
+        if (p.afterimages.length > 8) p.afterimages.shift();
+      }
+      if (seq.stage === "RAPID_DRIBBLE") {
+        p.x = Math.max(60, Math.min(WIDTH - 60, p.x + Math.sin(seq.frame * 1.15) * 8.5 * tScale));
+        p.walkPhase += 0.85 * t_scale; ball.dribblePhase += 0.95 * t_scale;
+        if (seq.frame >= 14 && !seq.knockedDone) {
+          seq.knockedDone = true; def.knockedDownTimer = 95; def.poisoned = false; def.slideVx = seq.shootDir * 10; screenShake = 10;
+        }
+        if (seq.frame >= seq.dribbleFrames) { seq.stage = "JUMP"; seq.frame = 0; p.vx = -seq.shootDir * 4.5; p.vy = seq.jumpVy; }
+      } else if (seq.stage === "SPIT_POISON") {
+        if (seq.frame >= seq.spitFrames) { seq.stage = "RUSH_TO_HOOP"; seq.frame = 0; }
+      } else if (seq.stage === "RUSH_TO_HOOP") {
+        p.x = Math.max(65, Math.min(WIDTH - 65, p.x + seq.rushSpeed * tScale));
+        p.walkPhase += 0.65 * t_scale;
+        if ((seq.rushSpeed > 0 && p.x >= seq.dunkTriggerX) || (seq.rushSpeed < 0 && p.x <= seq.dunkTriggerX)) {
+          p.skillSeq = null; p.specialPose = null; p.afterimages = []; p.vy = -11.5; startSmoothDunk(p, "NORMAL");
+        }
+      } else if (seq.stage === "DREAM_FOOTWORK") {
+        seq.stageProg = Math.min(1, seq.frame / seq.dreamFrames);
+        p.x = Math.max(65, Math.min(WIDTH - 65, p.x + Math.cos(seq.frame * (Math.PI * 20) / seq.dreamFrames) * 4.2 * tScale));
+        p.walkPhase += 0.65 * t_scale;
+        if (seq.frame >= seq.dreamFrames) { p.skillSeq = null; p.specialPose = null; p.afterimages = []; p.vy = -11.5; startSmoothDunk(p, "DREAM_SHAKE_DUNK"); }
+      } else if (seq.stage === "WAIT_REF") {
+        const dxFt = seq.ftX - p.x;
+        if (Math.abs(dxFt) > 4) { p.x += dxFt * 0.18 * tScale; p.walkPhase += 0.35 * t_scale; }
+        if (seq.frame >= seq.waitFrames) { seq.stage = "JUMP"; seq.frame = 0; p.vx = 0; p.vy = seq.jumpVy; }
+      } else if (seq.stage === "STEP") {
+        seq.stageProg = Math.min(1, seq.frame / seq.stepFrames);
+        p.vx = seq.stepVx; p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.vx * tScale)); p.walkPhase += 0.48 * t_scale;
+        if (seq.frame >= seq.stepFrames) { seq.stage = "JUMP"; seq.frame = 0; p.vx = seq.stepVx * 0.35; p.vy = seq.jumpVy; }
+      } else if (seq.stage === "JUMP") {
+        seq.stageProg = Math.min(1, seq.frame / seq.jumpFrames);
+        p.vy += GRAVITY * 0.52 * t_scale;
+        p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.vx * tScale));
+        p.footY += p.vy * t_scale;
+        if (seq.frame >= seq.releaseFrame && !seq.released) { seq.released = true; releaseSkillShot(p, seq.type); }
+        if (p.footY >= FLOOR_Y && seq.frame > 8) { p.footY = FLOOR_Y; p.vy = 0; p.vx = 0; p.skillSeq = null; p.specialPose = null; p.afterimages = []; }
+      }
+      continue;
+    }
+
+    if (p.dunkAnim) {
+      const da = p.dunkAnim;
+      da.frame += 1 * t_scale;
+      da.progress = Math.min(1, da.frame / da.total);
+      if (Math.floor(da.frame) % 2 === 0) { p.afterimages.push([p.x, p.footY]); if (p.afterimages.length > 8) p.afterimages.shift(); }
+      p.x = da.startX + (da.targetX - da.startX) * da.progress;
+      p.footY = (da.startY + (da.targetY - da.startY) * da.progress) - Math.sin(da.progress * Math.PI) * da.arcH;
+
+      if (da.frame >= da.total) {
+        const style = da.style;
+        p.dunkAnim = null; p.afterimages = []; p.vy = 2.0;
+        p.targetHoop.netSwish = 1.6; p.targetHoop.netPhase = 0;
+        ball.owner = null; ball.scored = true; ball.x = p.targetHoop.rimX; ball.y = p.targetHoop.rimY + 8; ball.vx = 0; ball.vy = 9.0;
+        p.score += 2; p.energy = Math.min(100, p.energy + 25);
+        screenShake = style === "EWING_GORILLA_SLAM" || p.name === "Shaq O'Neal" ? 26 : 20;
+        show_banner(`EXPLOSIVE DUNK BY #${p.number} ${p.name}! +2`, 85, "#ffa502");
+        if (p.score >= WIN_SCORE) endGame(p);
+        else givePossession(1 - p.idx);
+      }
+      continue;
+    }
+
+    const leftK = p.idx === 0 ? "KeyA" : "ArrowLeft";
+    const rightK = p.idx === 0 ? "KeyD" : "ArrowRight";
+    const jumpK = p.idx === 0 ? "KeyW" : "ArrowUp";
+    const moveDir = (keysDown.has(rightK) ? 1 : 0) - (keysDown.has(leftK) ? 1 : 0);
+
+    if (p.sprinting) {
+      if (moveDir !== p.sprintDir || moveDir === 0 || p.charging || p.guarding || p.stamina <= 0) p.sprinting = false;
+      else p.stamina = Math.max(0, p.stamina - 0.9 * t_scale);
+    } else {
+      p.stamina = Math.min(100, p.stamina + 0.55 * t_scale);
+    }
+
+    if (p.charging) {
+      p.vx = p.gatherSteps > 0 ? (p.gatherSteps -= 1 * t_scale, p.gatherVx * Math.max(0, p.gatherSteps / 16)) : 0;
+      p.facing = p.targetHoop.rimX > p.x ? 1 : -1;
+      p.power = Math.min(1, p.power + 0.025 * t_scale);
+    } else {
+      p.vx = moveDir * p.speed * (p.guarding ? 0.85 : (p.sprinting ? 1.48 : 1.0));
+      if (keysDown.has(jumpK) && p.footY >= FLOOR_Y) p.vy = -p.jump;
+      if (p.vx > 0) p.facing = 1;
+      else if (p.vx < 0) p.facing = -1;
+    }
+
+    p.walkPhase = Math.abs(p.vx) > 0.1 && p.footY >= FLOOR_Y - 1 ? p.walkPhase + (p.sprinting ? 0.48 : 0.34) * t_scale : 0;
+    p.vy += GRAVITY * t_scale;
+    p.x = Math.max(45, Math.min(WIDTH - 45, p.x + p.vx * t_scale));
+    p.footY += p.vy * t_scale;
+    if (p.footY >= FLOOR_Y) { p.footY = FLOOR_Y; p.vy = 0; }
+  }
+
+  if (ball.pickupCd > 0) ball.pickupCd -= 1 * t_scale;
+  ball.prevY = ball.y;
+
+  if (ball.owner !== null) {
+    const h = players[ball.owner];
+    ball.dribblePhase += (h.sprinting ? 0.38 : 0.28) * t_scale;
+    if (h.dunkAnim || h.postDrive || (h.skillSeq && !["WAIT_REF", "DREAM_FOOTWORK", "SPIT_POISON", "RAPID_DRIBBLE"].includes(h.skillSeq.stage))) {
+      [ball.x, ball.y] = h.handBallPos;
+    } else {
+      ball.x = h.x + h.facing * (h.charging ? 12 : h.arm * 0.65);
+      ball.y = h.charging ? (h.footY - h.h - 14) : (h.footY - h.h * 0.45 + Math.abs(Math.sin(ball.dribblePhase)) * 32);
+    }
+  } else {
+    ball.trail.push([ball.x, ball.y]);
+    if (ball.trail.length > 14) ball.trail.shift();
+    ball.vy += GRAVITY * t_scale; ball.x += ball.vx * t_scale; ball.y += ball.vy * t_scale;
+
+    if (ball.bankShot && !ball.scored && ball.targetHoop) {
+      const th = ball.targetHoop;
+      if (Math.abs(ball.x - th.boardX) < 22 && ball.y <= th.rimY - 8) {
+        ball.bankShot = false;
+        const rem = 24;
+        ball.vx = (th.rimX - ball.x) / rem;
+        ball.vy = ((th.rimY - 6) - ball.y - 0.5 * GRAVITY * rem * rem) / rem;
+      }
+    }
+
+    if (!ball.guaranteedMake) {
+      for (const p of players) {
+        const isAir = p.footY < FLOOR_Y - 12;
+        const alien = p.skillTimer > 0 && p.skillId === "ALIEN_SNATCH";
+        if ((isAir || alien) && !ball.scored && p.knockedDownTimer === 0 && p.idx !== ball.lastShooter && ball.pickupCd > 4) {
+          if (Math.hypot(ball.x - p.x, ball.y - (p.footY - p.h - p.arm * (alien ? 0.85 : 0.35))) < (alien ? 85 : 46)) {
+            if (alien) { ball.owner = p.idx; ball.pickupCd = 25; shotClock = 24; }
+            else { ball.vx = p.facing * 9.5; ball.vy = -6; ball.pickupCd = 20; p.energy = Math.min(100, p.energy + 30); }
+          }
+        }
+      }
+    }
+
+    if (ball.x - ball.r < 0 || ball.x + ball.r > WIDTH) { ball.vx *= -0.78; ball.x = Math.max(ball.r, Math.min(WIDTH - ball.r, ball.x)); }
+    if (ball.y + ball.r >= FLOOR_Y) { ball.y = FLOOR_Y - ball.r; ball.vy *= -0.72; ball.vx *= 0.88; ball.lastShooter = null; ball.guaranteedMake = false; ball.bankShot = false; ball.effectTheme = "FLAME"; }
+
+    for (const [scorerIdx, hoop] of [[0, rightHoop], [1, leftHoop]]) {
+      const inHoopX = Math.abs(ball.x - hoop.rimX) < hoop.rimR - 4;
+      if (inHoopX && ball.prevY >= hoop.rimY && ball.y < hoop.rimY && ball.vy < 0) {
+        ball.y = hoop.rimY + 4; ball.vy = Math.abs(ball.vy) * 0.65; hoop.netSwish = 0.5;
+      }
+      if (!ball.scored && inHoopX && ball.prevY <= hoop.rimY && ball.y > hoop.rimY && ball.vy > 0) {
+        ball.scored = true; hoop.netSwish = 1.25; hoop.netPhase = 0;
+        const isFt = players[scorerIdx].name === "Shai G-A" && players[1 - scorerIdx].knockedDownTimer > 0 && !players[1 - scorerIdx].poisoned;
+        const pts = isFt ? 1 : (ball.shotIs3pt ? 3 : 2);
+        players[scorerIdx].score += pts;
+        players[scorerIdx].energy = Math.min(100, players[scorerIdx].energy + 35);
+        ball.vx *= 0.25;
+        show_banner(`SWISH! #${players[scorerIdx].number} ${players[scorerIdx].name} +${pts} PTS!`, 80, "#f1c40f");
+        if (players[scorerIdx].score >= WIN_SCORE) endGame(players[scorerIdx]);
+        else givePossession(1 - scorerIdx);
+      }
+    }
+
+    if (ball.owner === null && ball.pickupCd <= 0) {
+      for (const p of players) {
+        if (p.knockedDownTimer === 0 && Math.hypot(ball.x - p.x, ball.y - (p.footY - p.h * 0.5)) < 58) {
+          ball.owner = p.idx; ball.dribblePhase = 0; shotClock = 24; break;
+        }
+      }
+    }
+  }
+}
+
+window.addEventListener("keydown", (e) => {
+  keysDown.add(e.code);
+  const now = performance.now();
+
+  if (gameState === "SELECT") {
+    if (!p1Ready) {
+      if (e.code === "KeyA") p1Idx = (p1Idx - 1 + ROSTER.length) % ROSTER.length;
+      else if (e.code === "KeyD") p1Idx = (p1Idx + 1) % ROSTER.length;
+      else if (e.code === "KeyS" || e.code === "KeyW") p1Ready = true;
+    } else if (e.code === "KeyA" || e.code === "KeyD") p1Ready = false;
+
+    if (!p2Ready) {
+      if (e.code === "ArrowLeft") p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length;
+      else if (e.code === "ArrowRight") p2Idx = (p2Idx + 1) % ROSTER.length;
+      else if (e.code === "ArrowDown" || e.code === "ArrowUp") p2Ready = true;
+    } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") p2Ready = false;
+
+    if ((p1Ready && p2Ready) || e.code === "Enter") startMatch();
+    return;
+  }
+
+  if (gameState === "GAMEOVER" && e.code === "KeyR") { startMatch(); return; }
+
+  if (gameState === "PLAY") {
+    if (e.code === "KeyA") handleTap(players[0], -1, now);
+    else if (e.code === "KeyD") handleTap(players[0], 1, now);
+    else if (e.code === "ArrowLeft") handleTap(players[1], -1, now);
+    else if (e.code === "ArrowRight") handleTap(players[1], 1, now);
+    else if (e.code === "KeyQ") activateSkill(players[0]);
+    else if (e.code === "Slash") activateSkill(players[1]);
+    else if (e.code === "KeyE") trySteal(players[0]);
+    else if (e.code === "Period" || e.code === "ShiftRight") trySteal(players[1]);
+    else if (e.code === "KeyS" && !players[0].skillSeq && players[0].knockedDownTimer <= 0 && !players[0].postDrive) {
+      if (ball.owner === 0) {
+        const hoop = players[0].targetHoop;
+        if (players[0].footY < FLOOR_Y - 10 && Math.hypot(players[0].x - hoop.rimX, (players[0].footY - players[0].h) - hoop.rimY) < players[0].dunkDist) triggerOffense(players[0]);
+        else { players[0].charging = true; players[0].sprinting = false; players[0].gatherSteps = Math.abs(players[0].vx) > 0.5 ? 16 : 0; players[0].gatherVx = players[0].vx * 0.72; }
+      } else { players[0].guarding = true; players[0].sprinting = false; }
+    } else if (e.code === "ArrowDown" && !players[1].skillSeq && players[1].knockedDownTimer <= 0 && !players[1].postDrive) {
+      if (ball.owner === 1) {
+        const hoop = players[1].targetHoop;
+        if (players[1].footY < FLOOR_Y - 10 && Math.hypot(players[1].x - hoop.rimX, (players[1].footY - players[1].h) - hoop.rimY) < players[1].dunkDist) triggerOffense(players[1]);
+        else { players[1].charging = true; players[1].sprinting = false; players[1].gatherSteps = Math.abs(players[1].vx) > 0.5 ? 16 : 0; players[1].gatherVx = players[1].vx * 0.72; }
+      } else { players[1].guarding = true; players[1].sprinting = false; }
+    }
+  }
+});
+
+window.addEventListener("keyup", (e) => {
+  keysDown.delete(e.code);
+  if (gameState === "PLAY") {
+    if (e.code === "KeyS") { players[0].guarding = false; if (players[0].charging) triggerOffense(players[0]); }
+    if (e.code === "ArrowDown") { players[1].guarding = false; if (players[1].charging) triggerOffense(players[1]); }
+  }
+});
+
+document.getElementById("btnRestart").addEventListener("click", () => {
+  p1Ready = false; p2Ready = false; gameState = "SELECT";
+});
+
+document.getElementById("btnMode").addEventListener("click", (e) => {
+  vsBot = !vsBot;
+  e.target.textContent = vsBot ? "Mode: 1P vs BOT" : "Mode: 2P Local";
+});
+
+function loop() {
+  if (gameState === "SELECT") drawSelect();
+  else if (gameState === "PLAY") { stepPlay(); drawScene(); }
+  else if (gameState === "GAMEOVER") drawGameOver();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
