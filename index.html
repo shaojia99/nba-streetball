@@ -105,7 +105,7 @@ const ROSTER = [
 
   { name: "Michael Jordan", era: "LEGEND", pos: "SG", number: "23", jersey: "#ce1141", trim: "#0f0f0f", skin: "#87522c", h: 108, w: 31, arm: 38, speed: 6.8, jump: 14.2, shoot: 95, inside: 94, def: 96, dunkDist: 265, skillId: "SPREAD_LEGS_DUNK", skillName: "SPREAD-LEGS AIR DUNK" },
   { name: "Kobe Bryant", era: "LEGEND", pos: "SG", number: "24", jersey: "#fdb927", trim: "#552583", skin: "#945c32", h: 108, w: 30, arm: 36, speed: 6.5, jump: 13.4, shoot: 96, inside: 90, def: 94, dunkDist: 225, skillId: "BETWEEN_LEGS_DUNK", skillName: "BETWEEN-THE-LEGS SLAM" },
-  { name: "Shaq O'Neal", era: "LEGEND", pos: "C", number: "34", jersey: "#0077c0", trim: "#f5f5f5", skin: "#764422", h: 132, w: 52, arm: 48, speed: 3.5, jump: 11.4, shoot: 55, inside: 99, def: 95, dunkDist: 220, skillId: "POST_BULLDOZE_DUNK", skillName: "LOW-POST BULLDOZE DUNK" },
+  { name: "Shaq O'Neal", era: "LEGEND", pos: "C", number: "34", jersey: "#0077c0", trim: "#f5f5f5", skin: "#764422", h: 132, w: 52, arm: 48, speed: 3.5, jump: 11.4, shoot: 1, inside: 99, def: 95, dunkDist: 220, skillId: "POST_BULLDOZE_DUNK", skillName: "LOW-POST BULLDOZE DUNK" },
   { name: "H. Olajuwon", era: "LEGEND", pos: "C", number: "34", jersey: "#ba0c2f", trim: "#ffc72c", skin: "#734120", h: 126, w: 36, arm: 46, speed: 4.4, jump: 12.2, shoot: 86, inside: 99, def: 98, dunkDist: 210, skillId: "DREAM_SHAKE_DUNK", skillName: "MEGA 10-STEP DREAM SHAKE" },
   { name: "Allen Iverson", era: "LEGEND", pos: "PG", number: "3", jersey: "#141418", trim: "#d7a541", skin: "#925a30", h: 92, w: 23, arm: 28, speed: 7.4, jump: 12.6, shoot: 91, inside: 76, def: 86, dunkDist: 165, skillId: "ANKLE_SLIDE_SHOT", skillName: "HYPER ANKLE BREAKER SLIDE" },
   { name: "Dirk Nowitzki", era: "LEGEND", pos: "PF", number: "41", jersey: "#0053bc", trim: "#c4ced4", skin: "#ecc09e", h: 126, w: 34, arm: 42, speed: 4.2, jump: 10.6, shoot: 97, inside: 90, def: 80, dunkDist: 160, skillId: "DIRK_FLAMINGO", skillName: "DIRK SKY-HIGH RAINBOW" },
@@ -120,7 +120,7 @@ const leftHoop = { rimX: 120, rimY: 225, rimR: 25, threeX: 120 + 310, ftX: 265, 
 
 let vsBot = false;
 let gameState = "SELECT";
-let p1Idx = 14, p2Idx = 13; // 預設 1P 艾弗森 (#3 浮誇晃倒滑行) vs 2P 奧拉朱旺 (#34 浮誇10步夢幻腳步)
+let p1Idx = 14, p2Idx = 12; // 預設 1P 艾弗森 (#3 超大前後運球晃倒) vs 2P 奧尼爾 (#34 1%投籃命中率)
 let p1Ready = false, p2Ready = false;
 let players = [];
 let ball = {};
@@ -238,7 +238,7 @@ function isInPaint(p) {
   return Math.abs(p.x - p.targetHoop.rimX) <= 230;
 }
 
-function hasDefenderInFront(p, def, maxDist = 185) {
+function hasDefenderInFront(p, def, maxDist = 230) {
   const dx = (def.x - p.x) * p.facing;
   return dx > 0 && dx <= maxDist;
 }
@@ -342,10 +342,10 @@ function activateSkill(p) {
 
   if (sid === "ANKLE_SLIDE_SHOT") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
-    if (!hasDefenderInFront(p, def, 185)) return showBanner("AI SKILL REQUIRES A DEFENDER IN FRONT!", 65, "#ff6b81");
+    if (!hasDefenderInFront(p, def, 230)) return showBanner("AI SKILL REQUIRES A DEFENDER IN FRONT!", 65, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "ANKLE_SLIDE_SHOT"; p.afterimages = [];
-    showBanner("AI HYPER RAPID DRIBBLE -> ANKLE BREAKER BLAST!", 115, "#ffa502");
-    p.skillSeq = { type: "ANKLE_SLIDE_SHOT", stage: "RAPID_DRIBBLE", frame: 0, dribbleFrames: 30, jumpFrames: 36, releaseFrame: 16, released: false, knockedDone: false, shootDir, jumpVy: -12.0, stageProg: 0 };
+    showBanner("AI MEGA CROSSOVER DRIBBLE -> ANKLE BREAKER BLAST!", 115, "#ffa502");
+    p.skillSeq = { type: "ANKLE_SLIDE_SHOT", stage: "RAPID_DRIBBLE", frame: 0, dribbleFrames: 36, jumpFrames: 36, releaseFrame: 16, released: false, knockedDone: false, shootDir, jumpVy: -12.0, stageProg: 0 };
     return;
   }
 
@@ -468,6 +468,24 @@ function triggerOffense(p) {
   const idealVx = dxRim / flight;
   const dyRim = hoop.rimY - (p.footY - p.h);
   const idealVy = (dyRim - 0.5 * GRAVITY * flight * flight) / flight;
+
+  // 奧尼爾（shoot === 1）專屬 1% 命中率打鐵物理：99% 機率大幅偏離籃框
+  if (p.shoot <= 5) {
+    if (Math.random() < 0.01) {
+      ball.vx = idealVx * shootDir;
+      ball.vy = idealVy;
+      showBanner("MIRACLE! SHAQ 1% JUMPER?!", 80, "#2ed573");
+    } else {
+      const brickVx = (Math.random() < 0.5 ? -1 : 1) * (3.2 + Math.random() * 2.8);
+      const brickVy = (Math.random() * 6.0) - 3.0;
+      ball.vx = (idealVx + brickVx) * shootDir;
+      ball.vy = idealVy + brickVy;
+      showBanner("SHAQ BRICK! (1% SHOOTING)", 65, "#94a3b8");
+    }
+    p.power = 0;
+    return;
+  }
+
   const powerErr = (p.power - 0.62) * 3.5;
   const assist = Math.max(0, (p.shoot - 55) / 48);
   let inaccuracy = Math.max(0.08, (100 - p.shoot) * 0.04);
@@ -486,7 +504,6 @@ function trySteal(def) {
   if (def.knockedDownTimer > 0 || def.stealCd > 0 || def.dunkAnim || def.skillSeq) return;
   def.stealCd = 38;
   def.stealAnim = 18;
-  // 跳起高舉蓋火鍋特效環
   if (def.footY < FLOOR_Y - 10) {
     spawnBlockEffect(def.x + def.facing * 12, def.footY - def.h - def.arm * 0.45);
   }
@@ -520,7 +537,6 @@ function endGame(winner) {
   gameState = "GAMEOVER";
 }
 
-// 降低電腦壓迫與抄球強度，讓玩家更容易運球組織與施放技能
 function updateBot(bot) {
   if (!vsBot || !bot || gameState !== "PLAY" || bot.knockedDownTimer > 0 || bot.skillSeq || bot.dunkAnim || bot.postDrive) return;
   if (botCooldown > 0) { botCooldown--; return; }
@@ -548,7 +564,6 @@ function updateBot(bot) {
     if (Math.abs(targetX - bot.x) > 65 && Math.random() < 0.65) {
       keysDown.add(targetX > bot.x ? "ArrowRight" : "ArrowLeft");
     }
-    // 電腦抄球機率大幅下修（僅 0.6% 機率且需靠近）
     if (ball.owner === 0 && players[0] && Math.abs(players[0].x - bot.x) < 62 && Math.random() < 0.006) {
       trySteal(bot);
       botCooldown = 55;
@@ -676,7 +691,6 @@ function drawPlayer(p, holding) {
     return;
   }
 
-  // 浮誇殘影：奧拉朱旺 10 步夢幻腳步＆艾弗森晃倒加上金色光圈與文字
   for (let i = 0; i < p.afterimages.length; i++) {
     const [ax, ay] = p.afterimages[i];
     ctx.strokeStyle = p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (isDreamShake || isAiAnkle ? "#ffd700" : (isGorilla ? "#f59e0b" : (p.sprinting ? "#3498db" : "#ffb400")));
@@ -694,9 +708,9 @@ function drawPlayer(p, holding) {
 
   if (isAiAnkle && p.skillSeq && p.skillSeq.stage === "RAPID_DRIBBLE") {
     ctx.strokeStyle = "#ffeb3b"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(cx, footY - totalH * 0.5, torsoW * 1.5, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx, footY - totalH * 0.5, torsoW * 1.65, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = "#ffeb3b"; ctx.font = "bold 15px Arial"; ctx.textAlign = "center";
-    ctx.fillText("ANKLE BREAKER DRIBBLE!", cx, footY - totalH - 36);
+    ctx.fillText("MEGA ANKLE BREAKER!", cx, footY - totalH - 36);
   }
 
   if (p.specialPose === "DIRK_FLAMINGO") {
@@ -844,7 +858,6 @@ function drawPlayer(p, holding) {
     ctx.beginPath(); ctx.arc(shCx + facing * (headR * 0.45) + facing * 1, headY - 4, 1.6, 0, Math.PI * 2); ctx.fill();
   }
 
-  // 關節手臂（跳起或蓋火鍋時手臂高舉伸長，火鍋動作更明顯！）
   const shPos = [shCx + facing * (drawW / 4), shY + 6];
   let handPos = [shCx + facing * 12, shY + armLen * 0.6];
 
@@ -873,7 +886,6 @@ function drawPlayer(p, holding) {
     handPos = [shCx + facing * 12, headY - armLen * 0.65];
     p.handBallPos = handPos;
   } else if (!holding && (isAir || p.stealAnim > 0)) {
-    // 明顯蓋火鍋／高舉封阻姿勢
     handPos = [shCx + facing * armLen * 0.95, headY - armLen * 0.95];
     ctx.strokeStyle = p.stealAnim > 0 ? "#ff4757" : "#ffd700";
     ctx.lineWidth = 3;
@@ -965,7 +977,6 @@ function drawScene() {
     ctx.fillRect(p.x - 32, FLOOR_Y + 33, 64 * (p.stamina / 100), 5);
   }
 
-  // 火鍋震波特效圈
   for (const be of blockEffects) {
     ctx.strokeStyle = "#ff4757"; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(be.x, be.y, be.r, 0, Math.PI * 2); ctx.stroke();
@@ -1140,16 +1151,16 @@ function stepPlay() {
       seq.frame += 1 * tScale;
       if (Math.floor(seq.frame) % 2 === 0 && seq.type !== "REF_FOUL") {
         p.afterimages.push([p.x, p.footY]);
-        if (p.afterimages.length > 10) p.afterimages.shift();
+        if (p.afterimages.length > 12) p.afterimages.shift();
       }
       if (seq.stage === "RAPID_DRIBBLE") {
-        // 艾弗森更浮誇的高頻前後運球衝刺
-        p.x = Math.max(60, Math.min(WIDTH - 60, p.x + Math.sin(seq.frame * 1.45) * 12.5 * tScale));
-        p.walkPhase += 1.05 * tScale; ball.dribblePhase += 1.15 * tScale;
-        if (def && seq.frame >= 14 && !seq.knockedDone) {
-          seq.knockedDone = true; def.knockedDownTimer = 100; def.poisoned = false; def.slideVx = seq.shootDir * 13.5; screenShake = 14;
+        // 艾弗森前後運球幅度再加大（振幅 21.0、寬範圍來回變向晃動）
+        p.x = Math.max(60, Math.min(WIDTH - 60, p.x + Math.sin(seq.frame * 1.15) * 21.0 * tScale));
+        p.walkPhase += 1.2 * tScale; ball.dribblePhase += 1.3 * tScale;
+        if (def && seq.frame >= 18 && !seq.knockedDone) {
+          seq.knockedDone = true; def.knockedDownTimer = 105; def.poisoned = false; def.slideVx = seq.shootDir * 15.0; screenShake = 15;
         }
-        if (seq.frame >= seq.dribbleFrames) { seq.stage = "JUMP"; seq.frame = 0; p.vx = -seq.shootDir * 5.0; p.vy = seq.jumpVy; }
+        if (seq.frame >= seq.dribbleFrames) { seq.stage = "JUMP"; seq.frame = 0; p.vx = -seq.shootDir * 5.2; p.vy = seq.jumpVy; }
       } else if (seq.stage === "SPIT_POISON") {
         if (seq.frame >= seq.spitFrames) { seq.stage = "RUSH_TO_HOOP"; seq.frame = 0; }
       } else if (seq.stage === "RUSH_TO_HOOP") {
@@ -1159,7 +1170,6 @@ function stepPlay() {
           p.skillSeq = null; p.specialPose = null; p.afterimages = []; p.vy = -11.5; startSmoothDunk(p, "NORMAL");
         }
       } else if (seq.stage === "DREAM_FOOTWORK") {
-        // 奧拉朱旺更大幅度的 10 步夢幻腳步搖擺
         seq.stageProg = Math.min(1, seq.frame / seq.dreamFrames);
         p.x = Math.max(65, Math.min(WIDTH - 65, p.x + Math.cos(seq.frame * (Math.PI * 20) / seq.dreamFrames) * 6.5 * tScale));
         p.walkPhase += 0.85 * tScale;
@@ -1191,7 +1201,6 @@ function stepPlay() {
       p.x = da.startX + (da.targetX - da.startX) * da.progress;
       p.footY = (da.startY + (da.targetY - da.startY) * da.progress) - Math.sin(da.progress * Math.PI) * da.arcH;
 
-      // 空中防守蓋火鍋判定＋明顯震波特效
       if (da.style === "NORMAL" && da.progress > 0.45 && da.progress < 0.85 && def && def.footY < FLOOR_Y - 12 && def.knockedDownTimer <= 0) {
         if (Math.hypot(def.x - p.x, def.footY - p.footY) < 58 && Math.random() < 0.25) {
           p.dunkAnim = null; p.afterimages = []; p.vy = 2.0;
