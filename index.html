@@ -43,6 +43,8 @@
     .btn:hover { background: #1d4ed8; }
     .btn.secondary { background: #334155; }
     .btn.secondary:hover { background: #475569; }
+    .btn.start { background: #16a34a; }
+    .btn.start:hover { background: #15803d; }
     canvas {
       background: #2d3436;
       border-radius: 10px;
@@ -50,6 +52,7 @@
       max-width: 100%;
       height: auto;
       display: block;
+      cursor: pointer;
     }
     .controls-info {
       width: 960px;
@@ -66,11 +69,12 @@
     <div><strong>20 NBA Stars 1v1 Streetball</strong> — 10 Active + 10 Legends</div>
     <div>
       <button class="btn secondary" id="btnMode">Mode: 2P Local</button>
+      <button class="btn start" id="btnStartNow">Start Match Now</button>
       <button class="btn" id="btnRestart">Select / Restart</button>
     </div>
   </div>
 
-  <canvas id="game" width="960" height="540"></canvas>
+  <canvas id="game" width="960" height="540" tabindex="0"></canvas>
 
   <div class="controls-info">
     1P: [A/D] Move (Double-Tap Sprint) · [W] Jump · [S] Gather &amp; Shoot / Hold Guard · [E] Steal · [Q] Skill<br/>
@@ -196,6 +200,7 @@ function startMatch() {
   resetBall();
   showBanner(`${players[0].name} VS ${players[1].name} — PRESS [Q] OR [/] FOR SKILL!`, 120);
   gameState = "PLAY";
+  canvas.focus();
 }
 
 function isFrontcourt(p) {
@@ -345,9 +350,9 @@ function activateSkill(p) {
 
   if (sid === "POST_BULLDOZE_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL TO BULLDOZE!`, 55, "#ff6b81");
-    p.energy = 0; p.charging = false; p.gather_steps = 0; p.sprinting = false; p.facing = shootDir; p.afterimages = [];
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.afterimages = [];
     p.postDrive = { driveVx: shootDir * 6.8, targetX: hoop.rimX - shootDir * 85, knockedDefender: false };
-    show_banner("SHAQ BULLDOZE! DRIVING TO PAINT & KNOCKING DOWN DEFENDER!", 110, "#ffa502");
+    showBanner("SHAQ BULLDOZE! DRIVING TO PAINT & KNOCKING DOWN DEFENDER!", 110, "#ffa502");
     return;
   }
 
@@ -356,7 +361,7 @@ function activateSkill(p) {
     if (!frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT TO USE DUNK SKILL!`, 65, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false;
     if (sid === "EURO_STEP") p.x = Math.max(60, Math.min(WIDTH - 60, p.x + shootDir * 85));
-    show_banner(`ULTRA SKILL: #${p.number} ${p.skillName}!`, 110, "#ffa502");
+    showBanner(`ULTRA SKILL: #${p.number} ${p.skillName}!`, 110, "#ffa502");
     startSmoothDunk(p, sid);
     return;
   }
@@ -366,22 +371,22 @@ function activateSkill(p) {
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "FREE_THROW";
     referee = { x: Math.max(50, Math.min(WIDTH - 50, def.x - shootDir * 85)), facing: shootDir, walkPhase: 0, action: "WALK", timer: 115, victimIdx: def.idx };
     p.skillSeq = { type: "REF_FOUL", stage: "WAIT_REF", frame: 0, waitFrames: 48, jumpFrames: 30, releaseFrame: 14, released: false, ftX: hoop.ftX, jumpVy: -8.5, stageProg: 0 };
-    show_banner("FOUL CALLED! REFEREE KNOCKS DEFENDER DOWN -> FREE THROW!", 120, "#ffeb3b");
+    showBanner("FOUL CALLED! REFEREE KNOCKS DEFENDER DOWN -> FREE THROW!", 120, "#ffeb3b");
     return;
   }
 
-  if (["SKY_HOOK", "ONE_LEG_FADE", "STEPBACK_3", "LEAN_JUMPER"].includes(sid)) {
+  if (["SKY_HOOK", "ONE_LEG_FADE", "STEPBACK_3", "DIRK_FLAMINGO"].includes(sid)) {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
-    if (sid !== "STEPBACK_3" && !frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT!`, 65, "#ff6b81");
+    if (!["STEPBACK_3", "DIRK_FLAMINGO"].includes(sid) && !frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT!`, 65, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = sid; p.afterimages = [];
     p.skillSeq = { type: sid, stage: "STEP", frame: 0, stepFrames: 16, jumpFrames: 36, releaseFrame: 18, released: false, stepVx: -shootDir * 5.0, jumpVy: -11.2, stageProg: 0 };
-    show_banner(`ULTRA MOVE: #${p.number} ${p.skillName} (100% SCORE)!`, 115, "#ffa502");
+    showBanner(`ULTRA MOVE: #${p.number} ${p.skillName} (100% SCORE)!`, 115, "#ffa502");
     return;
   }
 
   p.energy = 0;
   p.skillTimer = 330;
-  show_banner(`AWAKENED: #${p.number} ${p.skillName}!`, 110, "#ffa502");
+  showBanner(`AWAKENED: #${p.number} ${p.skillName}!`, 110, "#ffa502");
 }
 
 function triggerOffense(p) {
@@ -440,7 +445,7 @@ function triggerOffense(p) {
   if (dxRim > 480 && p.shoot < 95) inaccuracy += 1.6;
   if (contested) {
     inaccuracy += (def.def / 100) * 1.4;
-    show_banner(`CONTESTED SHOT! (#${def.number})`, 70, "#ff6b81");
+    showBanner(`CONTESTED SHOT! (#${def.number})`, 70, "#ff6b81");
   }
 
   ball.vx = (idealVx + powerErr * (1 - assist) + (Math.random() * 2 - 1) * inaccuracy) * shootDir;
@@ -461,7 +466,7 @@ function trySteal(def) {
       atk.charging = false; atk.gatherSteps = 0; atk.power = 0;
       ball.owner = null; ball.pickupCd = 26; ball.vy = -7.5; ball.vx = def.facing * 5.5;
       def.energy = Math.min(100, def.energy + 25);
-      show_banner(`CLEAN STEAL BY #${def.number} ${def.name}!`, 80, "#2ed573");
+      showBanner(`CLEAN STEAL BY #${def.number} ${def.name}!`, 80, "#2ed573");
     }
   }
 }
@@ -793,11 +798,16 @@ function drawSelect() {
   ctx.fillStyle = "#f1c40f"; ctx.font = "bold 28px Arial"; ctx.textAlign = "center";
   ctx.fillText("20 NBA STARS (10 ACTIVE + 10 LEGENDS)", WIDTH / 2, 42);
   ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px Arial";
-  ctx.fillText("1P: [A/D] Switch, [S] Ready   |   2P: [←/→] Switch, [↓] Ready   |   [ENTER] Start", WIDTH / 2, 74);
+  ctx.fillText(
+    vsBot
+      ? "1P vs BOT: [A/D] Switch Star  |  Press [S] or [ENTER] to Start Immediately!"
+      : "2P Local: 1P [A/D] Switch, [S] Ready  |  2P [←/→] Switch, [↓] Ready  |  [ENTER] Start",
+    WIDTH / 2, 74
+  );
 
   for (const c of [
     { label: "PLAYER 1", idx: p1Idx, ready: p1Ready, x: 100, accent: "#ff4757", facing: 1 },
-    { label: "PLAYER 2", idx: p2Idx, ready: p2Ready, x: 540, accent: "#1e90ff", facing: -1 }
+    { label: vsBot ? "BOT (CPU)" : "PLAYER 2", idx: p2Idx, ready: p2Ready || vsBot, x: 540, accent: "#1e90ff", facing: -1 }
   ]) {
     const star = ROSTER[c.idx];
     ctx.fillStyle = "#2f3640"; ctx.strokeStyle = c.ready ? "#2ed573" : c.accent; ctx.lineWidth = 4;
@@ -819,7 +829,7 @@ function drawSelect() {
     ctx.fillText(`SKILL: ${star.skillName}`, c.x + 160, 402);
 
     ctx.fillStyle = c.ready ? "#2ed573" : "#94a3b8"; ctx.font = "bold 20px Arial";
-    ctx.fillText(c.ready ? "READY!" : "Choosing...", c.x + 160, 455);
+    ctx.fillText(c.ready ? "READY!" : "Press [↓] to Ready", c.x + 160, 455);
   }
 }
 
@@ -874,14 +884,14 @@ function stepPlay() {
       p.knockedDownTimer -= 1 * tScale;
       if (p.knockedDownTimer <= 0) p.poisoned = false;
       if (Math.abs(p.slideVx) > 0.2) { p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.slideVx * tScale)); p.slideVx *= Math.pow(0.90, tScale); }
-      p.vy += GRAVITY * t_scale; p.footY += p.vy * t_scale;
+      p.vy += GRAVITY * tScale; p.footY += p.vy * tScale;
       if (p.footY >= FLOOR_Y) { p.footY = FLOOR_Y; p.vy = 0; }
       continue;
     }
 
     if (p.postDrive) {
       p.x = Math.max(65, Math.min(WIDTH - 65, p.x + p.postDrive.driveVx * tScale));
-      p.walkPhase += 0.42 * t_scale;
+      p.walkPhase += 0.42 * tScale;
       if (!p.postDrive.knockedDefender && Math.abs(def.x - p.x) < 54) {
         p.postDrive.knockedDefender = true; def.knockedDownTimer = 90; def.poisoned = false; def.slideVx = p.facing * 8;
         screenShake = 12;
@@ -894,14 +904,14 @@ function stepPlay() {
 
     if (p.skillSeq) {
       const seq = p.skillSeq;
-      seq.frame += 1 * t_scale;
+      seq.frame += 1 * tScale;
       if (Math.floor(seq.frame) % 2 === 0 && seq.type !== "REF_FOUL") {
         p.afterimages.push([p.x, p.footY]);
         if (p.afterimages.length > 8) p.afterimages.shift();
       }
       if (seq.stage === "RAPID_DRIBBLE") {
         p.x = Math.max(60, Math.min(WIDTH - 60, p.x + Math.sin(seq.frame * 1.15) * 8.5 * tScale));
-        p.walkPhase += 0.85 * t_scale; ball.dribblePhase += 0.95 * t_scale;
+        p.walkPhase += 0.85 * tScale; ball.dribblePhase += 0.95 * tScale;
         if (seq.frame >= 14 && !seq.knockedDone) {
           seq.knockedDone = true; def.knockedDownTimer = 95; def.poisoned = false; def.slideVx = seq.shootDir * 10; screenShake = 10;
         }
@@ -910,28 +920,28 @@ function stepPlay() {
         if (seq.frame >= seq.spitFrames) { seq.stage = "RUSH_TO_HOOP"; seq.frame = 0; }
       } else if (seq.stage === "RUSH_TO_HOOP") {
         p.x = Math.max(65, Math.min(WIDTH - 65, p.x + seq.rushSpeed * tScale));
-        p.walkPhase += 0.65 * t_scale;
+        p.walkPhase += 0.65 * tScale;
         if ((seq.rushSpeed > 0 && p.x >= seq.dunkTriggerX) || (seq.rushSpeed < 0 && p.x <= seq.dunkTriggerX)) {
           p.skillSeq = null; p.specialPose = null; p.afterimages = []; p.vy = -11.5; startSmoothDunk(p, "NORMAL");
         }
       } else if (seq.stage === "DREAM_FOOTWORK") {
         seq.stageProg = Math.min(1, seq.frame / seq.dreamFrames);
         p.x = Math.max(65, Math.min(WIDTH - 65, p.x + Math.cos(seq.frame * (Math.PI * 20) / seq.dreamFrames) * 4.2 * tScale));
-        p.walkPhase += 0.65 * t_scale;
+        p.walkPhase += 0.65 * tScale;
         if (seq.frame >= seq.dreamFrames) { p.skillSeq = null; p.specialPose = null; p.afterimages = []; p.vy = -11.5; startSmoothDunk(p, "DREAM_SHAKE_DUNK"); }
       } else if (seq.stage === "WAIT_REF") {
         const dxFt = seq.ftX - p.x;
-        if (Math.abs(dxFt) > 4) { p.x += dxFt * 0.18 * tScale; p.walkPhase += 0.35 * t_scale; }
+        if (Math.abs(dxFt) > 4) { p.x += dxFt * 0.18 * tScale; p.walkPhase += 0.35 * tScale; }
         if (seq.frame >= seq.waitFrames) { seq.stage = "JUMP"; seq.frame = 0; p.vx = 0; p.vy = seq.jumpVy; }
       } else if (seq.stage === "STEP") {
         seq.stageProg = Math.min(1, seq.frame / seq.stepFrames);
-        p.vx = seq.stepVx; p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.vx * tScale)); p.walkPhase += 0.48 * t_scale;
+        p.vx = seq.stepVx; p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.vx * tScale)); p.walkPhase += 0.48 * tScale;
         if (seq.frame >= seq.stepFrames) { seq.stage = "JUMP"; seq.frame = 0; p.vx = seq.stepVx * 0.35; p.vy = seq.jumpVy; }
       } else if (seq.stage === "JUMP") {
         seq.stageProg = Math.min(1, seq.frame / seq.jumpFrames);
-        p.vy += GRAVITY * 0.52 * t_scale;
+        p.vy += GRAVITY * 0.52 * tScale;
         p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.vx * tScale));
-        p.footY += p.vy * t_scale;
+        p.footY += p.vy * tScale;
         if (seq.frame >= seq.releaseFrame && !seq.released) { seq.released = true; releaseSkillShot(p, seq.type); }
         if (p.footY >= FLOOR_Y && seq.frame > 8) { p.footY = FLOOR_Y; p.vy = 0; p.vx = 0; p.skillSeq = null; p.specialPose = null; p.afterimages = []; }
       }
@@ -940,7 +950,7 @@ function stepPlay() {
 
     if (p.dunkAnim) {
       const da = p.dunkAnim;
-      da.frame += 1 * t_scale;
+      da.frame += 1 * tScale;
       da.progress = Math.min(1, da.frame / da.total);
       if (Math.floor(da.frame) % 2 === 0) { p.afterimages.push([p.x, p.footY]); if (p.afterimages.length > 8) p.afterimages.shift(); }
       p.x = da.startX + (da.targetX - da.startX) * da.progress;
@@ -953,7 +963,7 @@ function stepPlay() {
         ball.owner = null; ball.scored = true; ball.x = p.targetHoop.rimX; ball.y = p.targetHoop.rimY + 8; ball.vx = 0; ball.vy = 9.0;
         p.score += 2; p.energy = Math.min(100, p.energy + 25);
         screenShake = style === "EWING_GORILLA_SLAM" || p.name === "Shaq O'Neal" ? 26 : 20;
-        show_banner(`EXPLOSIVE DUNK BY #${p.number} ${p.name}! +2`, 85, "#ffa502");
+        showBanner(`EXPLOSIVE DUNK BY #${p.number} ${p.name}! +2`, 85, "#ffa502");
         if (p.score >= WIN_SCORE) endGame(p);
         else givePossession(1 - p.idx);
       }
@@ -967,15 +977,15 @@ function stepPlay() {
 
     if (p.sprinting) {
       if (moveDir !== p.sprintDir || moveDir === 0 || p.charging || p.guarding || p.stamina <= 0) p.sprinting = false;
-      else p.stamina = Math.max(0, p.stamina - 0.9 * t_scale);
+      else p.stamina = Math.max(0, p.stamina - 0.9 * tScale);
     } else {
-      p.stamina = Math.min(100, p.stamina + 0.55 * t_scale);
+      p.stamina = Math.min(100, p.stamina + 0.55 * tScale);
     }
 
     if (p.charging) {
-      p.vx = p.gatherSteps > 0 ? (p.gatherSteps -= 1 * t_scale, p.gatherVx * Math.max(0, p.gatherSteps / 16)) : 0;
+      p.vx = p.gatherSteps > 0 ? (p.gatherSteps -= 1 * tScale, p.gatherVx * Math.max(0, p.gatherSteps / 16)) : 0;
       p.facing = p.targetHoop.rimX > p.x ? 1 : -1;
-      p.power = Math.min(1, p.power + 0.025 * t_scale);
+      p.power = Math.min(1, p.power + 0.025 * tScale);
     } else {
       p.vx = moveDir * p.speed * (p.guarding ? 0.85 : (p.sprinting ? 1.48 : 1.0));
       if (keysDown.has(jumpK) && p.footY >= FLOOR_Y) p.vy = -p.jump;
@@ -983,19 +993,19 @@ function stepPlay() {
       else if (p.vx < 0) p.facing = -1;
     }
 
-    p.walkPhase = Math.abs(p.vx) > 0.1 && p.footY >= FLOOR_Y - 1 ? p.walkPhase + (p.sprinting ? 0.48 : 0.34) * t_scale : 0;
-    p.vy += GRAVITY * t_scale;
-    p.x = Math.max(45, Math.min(WIDTH - 45, p.x + p.vx * t_scale));
-    p.footY += p.vy * t_scale;
+    p.walkPhase = Math.abs(p.vx) > 0.1 && p.footY >= FLOOR_Y - 1 ? p.walkPhase + (p.sprinting ? 0.48 : 0.34) * tScale : 0;
+    p.vy += GRAVITY * tScale;
+    p.x = Math.max(45, Math.min(WIDTH - 45, p.x + p.vx * tScale));
+    p.footY += p.vy * tScale;
     if (p.footY >= FLOOR_Y) { p.footY = FLOOR_Y; p.vy = 0; }
   }
 
-  if (ball.pickupCd > 0) ball.pickupCd -= 1 * t_scale;
+  if (ball.pickupCd > 0) ball.pickupCd -= 1 * tScale;
   ball.prevY = ball.y;
 
   if (ball.owner !== null) {
     const h = players[ball.owner];
-    ball.dribblePhase += (h.sprinting ? 0.38 : 0.28) * t_scale;
+    ball.dribblePhase += (h.sprinting ? 0.38 : 0.28) * tScale;
     if (h.dunkAnim || h.postDrive || (h.skillSeq && !["WAIT_REF", "DREAM_FOOTWORK", "SPIT_POISON", "RAPID_DRIBBLE"].includes(h.skillSeq.stage))) {
       [ball.x, ball.y] = h.handBallPos;
     } else {
@@ -1005,7 +1015,7 @@ function stepPlay() {
   } else {
     ball.trail.push([ball.x, ball.y]);
     if (ball.trail.length > 14) ball.trail.shift();
-    ball.vy += GRAVITY * t_scale; ball.x += ball.vx * t_scale; ball.y += ball.vy * t_scale;
+    ball.vy += GRAVITY * tScale; ball.x += ball.vx * tScale; ball.y += ball.vy * tScale;
 
     if (ball.bankShot && !ball.scored && ball.targetHoop) {
       const th = ball.targetHoop;
@@ -1045,7 +1055,7 @@ function stepPlay() {
         players[scorerIdx].score += pts;
         players[scorerIdx].energy = Math.min(100, players[scorerIdx].energy + 35);
         ball.vx *= 0.25;
-        show_banner(`SWISH! #${players[scorerIdx].number} ${players[scorerIdx].name} +${pts} PTS!`, 80, "#f1c40f");
+        showBanner(`SWISH! #${players[scorerIdx].number} ${players[scorerIdx].name} +${pts} PTS!`, 80, "#f1c40f");
         if (players[scorerIdx].score >= WIN_SCORE) endGame(players[scorerIdx]);
         else givePossession(1 - scorerIdx);
       }
@@ -1062,23 +1072,39 @@ function stepPlay() {
 }
 
 window.addEventListener("keydown", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    e.preventDefault();
+  }
   keysDown.add(e.code);
   const now = performance.now();
 
   if (gameState === "SELECT") {
-    if (!p1Ready) {
-      if (e.code === "KeyA") p1Idx = (p1Idx - 1 + ROSTER.length) % ROSTER.length;
-      else if (e.code === "KeyD") p1Idx = (p1Idx + 1) % ROSTER.length;
-      else if (e.code === "KeyS" || e.code === "KeyW") p1Ready = true;
-    } else if (e.code === "KeyA" || e.code === "KeyD") p1Ready = false;
+    // 1P 切換與準備（互不干擾）
+    if (e.code === "KeyA") {
+      p1Idx = (p1Idx - 1 + ROSTER.length) % ROSTER.length;
+      p1Ready = false;
+    } else if (e.code === "KeyD") {
+      p1Idx = (p1Idx + 1) % ROSTER.length;
+      p1Ready = false;
+    } else if (e.code === "KeyS" || e.code === "KeyW") {
+      p1Ready = !p1Ready;
+    }
 
-    if (!p2Ready) {
-      if (e.code === "ArrowLeft") p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length;
-      else if (e.code === "ArrowRight") p2Idx = (p2Idx + 1) % ROSTER.length;
-      else if (e.code === "ArrowDown" || e.code === "ArrowUp") p2Ready = true;
-    } else if (e.code === "ArrowLeft" || e.code === "ArrowRight") p2Ready = false;
+    // 2P 切換與準備（互不干擾）
+    if (e.code === "ArrowLeft") {
+      p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length;
+      p2Ready = false;
+    } else if (e.code === "ArrowRight") {
+      p2Idx = (p2Idx + 1) % ROSTER.length;
+      p2Ready = false;
+    } else if (e.code === "ArrowDown" || e.code === "ArrowUp") {
+      p2Ready = !p2Ready;
+    }
 
-    if ((p1Ready && p2Ready) || e.code === "Enter") startMatch();
+    // 若為單人打電腦模式，1P 準備好即直接開戰；雙人模式則兩邊都準備好或按 Enter 開戰
+    if ((p1Ready && (p2Ready || vsBot)) || e.code === "Enter") {
+      startMatch();
+    }
     return;
   }
 
@@ -1117,14 +1143,23 @@ window.addEventListener("keyup", (e) => {
   }
 });
 
-document.getElementById("btnRestart").addEventListener("click", () => {
+document.getElementById("btnRestart").addEventListener("click", (e) => {
+  e.target.blur();
   p1Ready = false; p2Ready = false; gameState = "SELECT";
 });
 
+document.getElementById("btnStartNow").addEventListener("click", (e) => {
+  e.target.blur();
+  startMatch();
+});
+
 document.getElementById("btnMode").addEventListener("click", (e) => {
+  e.target.blur();
   vsBot = !vsBot;
   e.target.textContent = vsBot ? "Mode: 1P vs BOT" : "Mode: 2P Local";
 });
+
+canvas.addEventListener("click", () => canvas.focus());
 
 function loop() {
   if (gameState === "SELECT") drawSelect();
@@ -1133,6 +1168,7 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+canvas.focus();
 loop();
 </script>
 </body>
