@@ -134,7 +134,7 @@ const leftHoop = { rimX: 120, rimY: 225, rimR: 25, threeX: 120 + 310, ftX: 265, 
 
 let vsBot = false;
 let gameState = "SELECT";
-let p1Idx = 21, p2Idx = 24; // 預設 1P Kawhi Leonard (#2 100% 5彈三分) vs 2P Ja Morant (#12)
+let p1Idx = 21, p2Idx = 24;
 let p1Ready = false, p2Ready = false;
 let players = [];
 let ball = {};
@@ -206,7 +206,6 @@ function spawnSparks(x, y, color = "#ffd700", count = 10) {
   }
 }
 
-// 除 Kawhi 5 彈三分外，其餘技能 20% 機率被防守方防住
 function rollSkillDefended(attacker, defender, skillType) {
   if (skillType === "KAWHI_FIVE_BOUNCE_3PT") return false;
   if (!defender) return false;
@@ -429,7 +428,6 @@ function releaseSkillShot(p, skillType) {
   const def = players[1 - p.idx];
   const dxRim = Math.abs(hoop.rimX - p.x);
 
-  // Kawhi 5 彈三分 100% 必進；其餘技能 20% 機率被防守住
   if (rollSkillDefended(p, def, skillType)) {
     deflectSkillBall(p, def);
     return;
@@ -477,7 +475,6 @@ function activateSkill(p) {
   const shootDir = hoop.rimX > p.x ? 1 : -1;
   const frontcourt = isFrontcourt(p);
 
-  // 1. Draymond Green (#23): 免持球可發動，繞到對方後面鎖喉放倒並踩在腳下，最後投籃
   if (sid === "DRAYMOND_CHOKE_STOMP") {
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.afterimages = [];
     ball.owner = p.idx; ball.pickupCd = 20; ball.isLiveRebound = false;
@@ -493,7 +490,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 2. Kawhi Leonard (#2): 超遠三分球在籃框上彈 5 下入網（100% 命中率）
   if (sid === "KAWHI_FIVE_BOUNCE_3PT") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "KAWHI_FIVE_BOUNCE_3PT"; p.afterimages = [];
@@ -503,7 +499,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 3. Cooper Flagg (#2): 把球丟向籃板反彈隔扣對手
   if (sid === "FLAGG_SELF_ALLEY_OOP") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     if (!frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT!`, 65, "#ff6b81");
@@ -522,7 +517,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 4. Ja Morant (#12): 拿散彈槍發射多顆子彈掃射對手，再丟手榴彈震撼爆炸並扣籃
   if (sid === "MORANT_GUN_GRENADE_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "MORANT_GUN_GRENADE_DUNK"; p.afterimages = [];
@@ -531,7 +525,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 5. Carmelo Anthony (#7): 黑幫小弟圍毆拉長 + 多人踩踏 + 打架冒煙特效，最後投籃
   if (sid === "MELO_GANG_BEATDOWN") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "MELO_GANG_BEATDOWN"; p.afterimages = [];
@@ -549,7 +542,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 6. Kevin Garnett (#5): 幻化成狼人然後大叫震暈對手並扣籃
   if (sid === "KG_WEREWOLF_HOWL_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "KG_WEREWOLF_HOWL_DUNK"; p.afterimages = [];
@@ -561,7 +553,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 7. James Harden (#13): 無限後撤步退到底線投籃
   if (sid === "HARDEN_INFINITE_STEPBACK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "HARDEN_INFINITE_STEPBACK"; p.afterimages = [];
@@ -571,7 +562,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 8. Dwyane Wade (#3): 化身閃電俠在全場反覆奔跑 5 次並撞暈對手扣籃
   if (sid === "WADE_FLASH_5X_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "WADE_FLASH_5X_DUNK"; p.afterimages = [];
@@ -581,7 +571,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 9. Blake Griffin (#32): 更大台的跑車開進來把對手撞飛，然後跳過跑車扣籃
   if (sid === "GRIFFIN_SPORTSCAR_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "GRIFFIN_SPORTSCAR_DUNK"; p.afterimages = [];
@@ -598,7 +587,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 10. Dillon Brooks (#24): 反派挑釁震退對手後跳投
   if (sid === "BROOKS_VILLAIN_JUMPER") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "BROOKS_VILLAIN_JUMPER"; p.afterimages = [];
@@ -610,7 +598,6 @@ function activateSkill(p) {
     return;
   }
 
-  // --- 原有 20 位球星技能 ---
   if (sid === "ANKLE_SLIDE_SHOT") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     if (!hasDefenderInFront(p, def, 230)) return showBanner("AI SKILL REQUIRES A DEFENDER IN FRONT!", 65, "#ff6b81");
@@ -1043,7 +1030,6 @@ function drawPlayer(p, holding) {
     return;
   }
 
-  // 技能發動中：細緻外環光圈與放射光芒
   if (p.skillSeq || p.dunkAnim || p.postDrive || p.skillTimer > 0) {
     const auraR = totalH * 0.58 + Math.sin(performance.now() * 0.025) * 6;
     const auraColor = p.skillId === "KAWHI_FIVE_BOUNCE_3PT" ? "#38bdf8" : (isWerewolf ? "#22c55e" : "#fbbf24");
@@ -1051,7 +1037,6 @@ function drawPlayer(p, holding) {
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(cx, footY - totalH * 0.5, auraR, 0, Math.PI * 2); ctx.stroke();
 
-    // 8 道細緻放射光線
     for (let rIdx = 0; rIdx < 8; rIdx++) {
       const ang = (Math.PI * 2 * rIdx) / 8 + performance.now() * 0.004;
       const r1 = auraR + 4;
@@ -1827,7 +1812,6 @@ function stepPlay() {
       p.x = da.startX + (da.targetX - da.startX) * da.progress;
       p.footY = (da.startY + (da.targetY - da.startY) * da.progress) - Math.sin(da.progress * Math.PI) * da.arcH;
 
-      // 扣籃技能起跳瞬間若尚未判定過防守，也套用 20% 防守機率
       if (da.frame === 1 && !["NORMAL", "KAWHI_FIVE_BOUNCE_3PT"].includes(da.style) && rollSkillDefended(p, def, da.style)) {
         deflectSkillBall(p, def);
         continue;
@@ -2019,16 +2003,23 @@ function stepPlay() {
       if (inHoopX && ball.prevY >= hoop.rimY && ball.y < hoop.rimY && ball.vy < 0) {
         ball.y = hoop.rimY + 4; ball.vy = Math.abs(ball.vy) * 0.65; hoop.netSwish = 0.5;
       }
-      if (!ball.scored && inHoopX && ball.prevY <= hoop.rimY && ball.y > hoop.rimY && ball.vy > 0) {
-        if (ball.fiveBounceCount > 0) {
-          ball.y = hoop.rimY - 2;
-          ball.vy = -5.6;
-          ball.vx = (hoop.rimX - ball.x) * 0.15;
-          hoop.netSwish = 0.7;
+
+      const nearRimX = Math.abs(ball.x - hoop.rimX) < hoop.rimR + 8;
+      if (!ball.scored && (inHoopX || (ball.fiveBounceCount > 0 && nearRimX)) && ball.prevY <= hoop.rimY + 6 && ball.y > hoop.rimY - 4 && ball.vy > 0) {
+        if (ball.fiveBounceCount > 1) {
+          ball.x += (hoop.rimX - ball.x) * 0.45;
+          ball.y = hoop.rimY - 6;
+          ball.vy = -6.8;
+          ball.vx = (hoop.rimX - ball.x) * 0.08;
+          hoop.netSwish = 0.75;
           spawnSparks(hoop.rimX, hoop.rimY, "#38bdf8", 8);
           showBanner(`RIM BOUNCE ${6 - ball.fiveBounceCount}/5!`, 35, "#38bdf8");
           ball.fiveBounceCount--;
           continue;
+        } else if (ball.fiveBounceCount === 1) {
+          ball.x = hoop.rimX;
+          ball.fiveBounceCount = 0;
+          showBanner(`RIM BOUNCE 5/5 — SPLASH!`, 45, "#38bdf8");
         }
 
         ball.scored = true; hoop.netSwish = 1.25; hoop.netPhase = 0;
