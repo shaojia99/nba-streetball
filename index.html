@@ -66,7 +66,7 @@
 </head>
 <body>
   <div class="topbar">
-    <div><strong>20 NBA Stars 1v1 Streetball</strong> — 10 Active + 10 Legends</div>
+    <div><strong>20 NBA Stars 1v1 Streetball</strong> — Real Rebound &amp; Clear-Ball Rules</div>
     <div>
       <button class="btn secondary" id="btnMode">Mode: 2P Local</button>
       <button class="btn start" id="btnStartNow">Start Match Now</button>
@@ -77,8 +77,8 @@
   <canvas id="game" width="960" height="540" tabindex="0"></canvas>
 
   <div class="controls-info">
-    1P: [A/D] Move (Double-Tap Sprint) · [W] Jump · [S] Gather &amp; Shoot / Hold Guard · [E] Steal/Block · [Q] Skill<br/>
-    2P: [←/→] Move (Double-Tap Sprint) · [↑] Jump · [↓] Gather &amp; Shoot / Hold Guard · [.] Steal/Block · [/] Skill
+    1P: [A/D] Move (Double-Tap Sprint) · [W] Jump/Rebound · [S] Shoot / Hold Guard · [E] Steal/Block · [Q] Skill<br/>
+    2P: [←/→] Move (Double-Tap Sprint) · [↑] Jump/Rebound · [↓] Shoot / Hold Guard · [.] Steal/Block · [/] Skill
   </div>
 
 <script>
@@ -120,7 +120,7 @@ const leftHoop = { rimX: 120, rimY: 225, rimR: 25, threeX: 120 + 310, ftX: 265, 
 
 let vsBot = false;
 let gameState = "SELECT";
-let p1Idx = 14, p2Idx = 12; // 預設 1P 艾弗森 (#3 超大前後運球晃倒) vs 2P 奧尼爾 (#34 1%投籃命中率)
+let p1Idx = 14, p2Idx = 12;
 let p1Ready = false, p2Ready = false;
 let players = [];
 let ball = {};
@@ -177,17 +177,19 @@ function resetBall() {
   blockEffects = [];
   ball = {
     x: WIDTH / 2, y: 110, prevY: 110, vx: 0, vy: 0, r: 16,
-    owner: null, lastShooter: null, pickupCd: 0,
+    owner: null, lastShooter: null, pickupCd: 0, isLiveRebound: false,
     dribblePhase: 0, angle: 0, scored: false,
     shotIs3pt: false, guaranteedMake: false, bankShot: false,
     effectTheme: "FLAME", targetHoop: null, trail: []
   };
 }
 
+// 進球後發球：球權交給失分方，且已在中線後方發球（不需額外洗球）
 function givePossession(idx) {
   shotClock = 24.0;
   ball.owner = idx;
-  ball.pickupCd = 25;
+  ball.pickupCd = 20;
+  ball.isLiveRebound = false;
   ball.scored = false;
   ball.guaranteedMake = false;
   ball.bankShot = false;
@@ -196,11 +198,23 @@ function givePossession(idx) {
   ball.trail = [];
   const p = players[idx];
   p.x = idx === 0 ? 210 : WIDTH - 210;
+  p.mustClear = false;
   p.charging = false;
   p.gatherSteps = 0;
   p.power = 0;
   p.sprinting = false;
   p.postDrive = null;
+}
+
+// 判斷球員是否已將球運出對手三分線（完成洗球 Clear Ball）
+function hasClearedBall(p) {
+  if (p.idx === 0) {
+    // 1P 攻右框，必須退回左側三分線（leftHoop.threeX）或中線以左完成洗球
+    return p.x <= leftHoop.threeX;
+  } else {
+    // 2P 攻左框，必須退回右側三分線（rightHoop.threeX）或中線以右完成洗球
+    return p.x >= rightHoop.threeX;
+  }
 }
 
 function makePlayerObj(idx, id, star, x, facing, targetHoop) {
@@ -212,6 +226,7 @@ function makePlayerObj(idx, id, star, x, facing, targetHoop) {
     stamina: 100, sprinting: false, sprintDir: 0,
     lastTapDir: 0, lastTapTime: 0,
     score: 0, power: 0, charging: false, gatherSteps: 0, gatherVx: 0,
+    mustClear: false, // 搶下防守籃板或抄截後需先洗球（退回三分線外）
     guarding: false, dunkAnim: null, skillSeq: null, postDrive: null,
     handBallPos: [x, 300], afterimages: [],
     specialPose: null, poseTimer: 0, sgaShotPoseTimer: 0,
@@ -225,7 +240,7 @@ function startMatch() {
     makePlayerObj(1, "2P", ROSTER[p2Idx], 700, -1, leftHoop)
   ];
   resetBall();
-  showBanner(`${players[0].name} VS ${players[1].name} — PRESS [Q] OR [/] FOR SKILL!`, 120);
+  showBanner(`${players[0].name} VS ${players[1].name} — JUMP FOR OPENING TIP!`, 120);
   gameState = "PLAY";
   canvas.focus();
 }
@@ -307,7 +322,8 @@ function releaseSkillShot(p, skillType) {
   const dxRim = Math.abs(hoop.rimX - p.x);
   ball.owner = null;
   ball.lastShooter = p.idx;
-  ball.pickupCd = 25;
+  ball.pickupCd = 16;
+  ball.isLiveRebound = false;
   ball.scored = false;
   ball.guaranteedMake = true;
   ball.bankShot = skillType === "FUNDAMENTAL_BANK";
@@ -329,6 +345,10 @@ function releaseSkillShot(p, skillType) {
 
 function activateSkill(p) {
   if (p.dunkAnim || p.skillSeq || p.postDrive) return;
+  if (p.mustClear) {
+    showBanner(`#${p.number} CLEAR THE BALL PAST 3PT LINE FIRST!`, 60, "#ff6b81");
+    return;
+  }
   if (p.energy < 100) {
     showBanner(`#${p.number} NEED 100% ENERGY FOR SKILL!`, 45, "#94a3b8");
     return;
@@ -420,6 +440,13 @@ function activateSkill(p) {
 
 function triggerOffense(p) {
   if (p.dunkAnim || p.skillSeq || p.postDrive) return;
+  if (p.mustClear) {
+    p.charging = false;
+    p.gatherSteps = 0;
+    showBanner(`CLEAR BALL! DRIBBLE BACK PAST 3PT LINE FIRST!`, 65, "#ff6b81");
+    return;
+  }
+
   const hoop = p.targetHoop;
   const def = players[1 - p.idx];
   const dxRim = Math.abs(p.x - hoop.rimX);
@@ -448,7 +475,8 @@ function triggerOffense(p) {
 
   ball.owner = null;
   ball.lastShooter = p.idx;
-  ball.pickupCd = 22;
+  ball.pickupCd = 16; // 短暫保護出手瞬間不被自己立刻黏回，一旦下落或碰框立刻開放搶籃板
+  ball.isLiveRebound = false;
   ball.scored = false;
   ball.shotIs3pt = is3pt;
   ball.guaranteedMake = currySkill;
@@ -469,7 +497,6 @@ function triggerOffense(p) {
   const dyRim = hoop.rimY - (p.footY - p.h);
   const idealVy = (dyRim - 0.5 * GRAVITY * flight * flight) / flight;
 
-  // 奧尼爾（shoot === 1）專屬 1% 命中率打鐵物理：99% 機率大幅偏離籃框
   if (p.shoot <= 5) {
     if (Math.random() < 0.01) {
       ball.vx = idealVx * shootDir;
@@ -514,7 +541,7 @@ function trySteal(def) {
     const chance = Math.max(0.14, Math.min(0.45, 0.24 + (def.def - atk.inside * 0.4 - 45) * 0.006));
     if (Math.random() < chance) {
       atk.charging = false; atk.gatherSteps = 0; atk.power = 0;
-      ball.owner = null; ball.pickupCd = 28; ball.vy = -7.5; ball.vx = def.facing * 5.5;
+      ball.owner = null; ball.pickupCd = 14; ball.isLiveRebound = true; ball.vy = -7.5; ball.vx = def.facing * 5.5;
       def.energy = Math.min(100, def.energy + 25);
       spawnBlockEffect(atk.x, atk.footY - atk.h * 0.6);
       showBanner(`CLEAN STEAL BY #${def.number} ${def.name}!`, 80, "#2ed573");
@@ -545,7 +572,15 @@ function updateBot(bot) {
   const dir = dx > 0 ? 1 : -1;
 
   keysDown.delete("ArrowLeft"); keysDown.delete("ArrowRight"); keysDown.delete("ArrowUp");
+
+  // 1. 電腦持球進攻
   if (ball.owner === bot.idx) {
+    // 若搶到籃板需要洗球，先往右側三分線外退
+    if (bot.mustClear) {
+      keysDown.add("ArrowRight");
+      return;
+    }
+
     if (bot.energy >= 100 && Math.random() < 0.025) {
       activateSkill(bot);
       return;
@@ -557,17 +592,30 @@ function updateBot(bot) {
       if (bot.footY >= FLOOR_Y) bot.vy = -bot.jump * 0.85;
     } else if (bot.charging && bot.power > 0.62) {
       triggerOffense(bot);
-      botCooldown = 40;
+      botCooldown = 35;
     }
-  } else {
-    const targetX = ball.owner !== null && players[ball.owner] ? players[ball.owner].x : ball.x;
-    if (Math.abs(targetX - bot.x) > 65 && Math.random() < 0.65) {
-      keysDown.add(targetX > bot.x ? "ArrowRight" : "ArrowLeft");
+    return;
+  }
+
+  // 2. 無人持球（空中籃板球爭搶）：主動跑向球落點並跳起搶籃板！
+  if (ball.owner === null) {
+    if (Math.abs(ball.x - bot.x) > 25) {
+      keysDown.add(ball.x > bot.x ? "ArrowRight" : "ArrowLeft");
     }
-    if (ball.owner === 0 && players[0] && Math.abs(players[0].x - bot.x) < 62 && Math.random() < 0.006) {
-      trySteal(bot);
-      botCooldown = 55;
+    if (Math.abs(ball.x - bot.x) < 75 && ball.y < FLOOR_Y - 60 && ball.vy > -2 && bot.footY >= FLOOR_Y && Math.random() < 0.18) {
+      bot.vy = -bot.jump;
     }
+    return;
+  }
+
+  // 3. 1P 持球時：適度跟防
+  const targetX = players[0] ? players[0].x : ball.x;
+  if (Math.abs(targetX - bot.x) > 70 && Math.random() < 0.65) {
+    keysDown.add(targetX > bot.x ? "ArrowRight" : "ArrowLeft");
+  }
+  if (ball.owner === 0 && players[0] && Math.abs(players[0].x - bot.x) < 62 && Math.random() < 0.006) {
+    trySteal(bot);
+    botCooldown = 55;
   }
 }
 
@@ -951,6 +999,16 @@ function drawScene() {
     ctx.fillText(`${idx === 0 ? "[Q]" : "[/]"} ${p.skillName}: ${Math.floor(p.energy)}%`, bx, 76);
   }
 
+  // 若持球者需要洗球（Clear Ball），在場中央顯示醒目提示與目標三分線光柱
+  if (ball.owner !== null && players[ball.owner] && players[ball.owner].mustClear) {
+    const holder = players[ball.owner];
+    const clearX = holder.idx === 0 ? leftHoop.threeX : rightHoop.threeX;
+    ctx.strokeStyle = "#00f5ff"; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(clearX, 140); ctx.lineTo(clearX, FLOOR_Y); ctx.stroke();
+    ctx.fillStyle = "#00f5ff"; ctx.font = "bold 16px Arial"; ctx.textAlign = "center";
+    ctx.fillText(`#${holder.number} CLEAR BALL PAST BLUE LINE!`, WIDTH / 2, 136);
+  }
+
   if (banner.timer > 0) {
     banner.timer--;
     ctx.fillStyle = banner.color; ctx.font = "bold 18px Arial"; ctx.textAlign = "center";
@@ -1102,12 +1160,18 @@ function stepPlay() {
     if (referee.timer <= 0) referee = null;
   }
 
+  // 檢查持球者是否已完成洗球（退回三分線）
   if (ball.owner !== null && players[ball.owner]) {
     const holder = players[ball.owner];
+    if (holder.mustClear && hasClearedBall(holder)) {
+      holder.mustClear = false;
+      showBanner(`BALL CLEARED! #${holder.number} READY TO ATTACK!`, 60, "#2ed573");
+    }
+
     if (!holder.dunkAnim && !holder.skillSeq && !holder.postDrive) {
       shotClock -= dt;
       if (shotClock <= 0) {
-        showBanner(`24-SEC VIOLATION ON #${holder.number}!`, 85, "#ff4757");
+        showBanner(`24-SEC VIOLATION ON #${holder.number}! TURNOVER!`, 85, "#ff4757");
         givePossession(1 - ball.owner);
       }
     }
@@ -1154,7 +1218,6 @@ function stepPlay() {
         if (p.afterimages.length > 12) p.afterimages.shift();
       }
       if (seq.stage === "RAPID_DRIBBLE") {
-        // 艾弗森前後運球幅度再加大（振幅 21.0、寬範圍來回變向晃動）
         p.x = Math.max(60, Math.min(WIDTH - 60, p.x + Math.sin(seq.frame * 1.15) * 21.0 * tScale));
         p.walkPhase += 1.2 * tScale; ball.dribblePhase += 1.3 * tScale;
         if (def && seq.frame >= 18 && !seq.knockedDone) {
@@ -1204,7 +1267,7 @@ function stepPlay() {
       if (da.style === "NORMAL" && da.progress > 0.45 && da.progress < 0.85 && def && def.footY < FLOOR_Y - 12 && def.knockedDownTimer <= 0) {
         if (Math.hypot(def.x - p.x, def.footY - p.footY) < 58 && Math.random() < 0.25) {
           p.dunkAnim = null; p.afterimages = []; p.vy = 2.0;
-          ball.owner = null; ball.pickupCd = 25; ball.vx = def.facing * 8.5; ball.vy = -6.0;
+          ball.owner = null; ball.pickupCd = 10; ball.isLiveRebound = true; ball.vx = def.facing * 8.5; ball.vy = -6.0;
           spawnBlockEffect(def.x, def.footY - def.h - 20);
           screenShake = 12;
           showBanner(`REJECTED AT THE RIM BY #${def.number}!`, 85, "#ff4757");
@@ -1273,6 +1336,12 @@ function stepPlay() {
     if (ball.trail.length > 14) ball.trail.shift();
     ball.vy += GRAVITY * tScale; ball.x += ball.vx * tScale; ball.y += ball.vy * tScale;
 
+    // 球只要開始下落（vy > 0），就解除出手保護，雙方都能起跳搶籃板！
+    if (ball.vy > 0 && !ball.scored) {
+      ball.pickupCd = 0;
+      ball.isLiveRebound = true;
+    }
+
     if (ball.bankShot && !ball.scored && ball.targetHoop) {
       const th = ball.targetHoop;
       if (Math.abs(ball.x - th.boardX) < 22 && ball.y <= th.rimY - 8) {
@@ -1288,11 +1357,15 @@ function stepPlay() {
         if (!p) continue;
         const isAir = p.footY < FLOOR_Y - 12;
         const alien = p.skillTimer > 0 && p.skillId === "ALIEN_SNATCH";
-        if ((isAir || alien) && !ball.scored && p.knockedDownTimer === 0 && p.idx !== ball.lastShooter && ball.pickupCd > 4) {
+        // 只有球還在上升階段（剛出手）才算蓋火鍋；球已下落時則是搶籃板
+        if ((isAir || alien) && !ball.scored && ball.vy <= 0 && p.knockedDownTimer === 0 && p.idx !== ball.lastShooter && ball.pickupCd > 4) {
           if (Math.hypot(ball.x - p.x, ball.y - (p.footY - p.h - p.arm * (alien ? 0.85 : 0.35))) < (alien ? 85 : 50)) {
-            if (alien) { ball.owner = p.idx; ball.pickupCd = 25; shotClock = 24; }
-            else {
-              ball.vx = p.facing * 9.5; ball.vy = -6; ball.pickupCd = 20; p.energy = Math.min(100, p.energy + 30);
+            if (alien) {
+              ball.owner = p.idx; ball.pickupCd = 20; shotClock = 24;
+              p.mustClear = !hasClearedBall(p);
+            } else {
+              ball.vx = p.facing * 9.5; ball.vy = -6; ball.pickupCd = 0; ball.isLiveRebound = true;
+              p.energy = Math.min(100, p.energy + 30);
               spawnBlockEffect(ball.x, ball.y);
               screenShake = 10;
               showBanner(`BLOCKED BY #${p.number}!`, 70, "#ff4757");
@@ -1302,8 +1375,22 @@ function stepPlay() {
       }
     }
 
-    if (ball.x - ball.r < 0 || ball.x + ball.r > WIDTH) { ball.vx *= -0.78; ball.x = Math.max(ball.r, Math.min(WIDTH - ball.r, ball.x)); }
-    if (ball.y + ball.r >= FLOOR_Y) { ball.y = FLOOR_Y - ball.r; ball.vy *= -0.72; ball.vx *= 0.88; ball.lastShooter = null; ball.guaranteedMake = false; ball.bankShot = false; ball.effectTheme = "FLAME"; }
+    if (ball.x - ball.r < 0 || ball.x + ball.r > WIDTH) {
+      ball.vx *= -0.78;
+      ball.x = Math.max(ball.r, Math.min(WIDTH - ball.r, ball.x));
+      ball.pickupCd = 0;
+      ball.isLiveRebound = true;
+    }
+    if (ball.y + ball.r >= FLOOR_Y) {
+      ball.y = FLOOR_Y - ball.r;
+      ball.vy *= -0.72;
+      ball.vx *= 0.88;
+      ball.pickupCd = 0;
+      ball.isLiveRebound = true;
+      ball.guaranteedMake = false;
+      ball.bankShot = false;
+      ball.effectTheme = "FLAME";
+    }
 
     for (const [scorerIdx, hoop] of [[0, rightHoop], [1, leftHoop]]) {
       if (!players[scorerIdx]) continue;
@@ -1314,6 +1401,8 @@ function stepPlay() {
         const closestY = Math.max(bTop, Math.min(ball.y, bBottom));
         const distB = Math.hypot(ball.x - closestX, ball.y - closestY);
         if (distB < ball.r) {
+          ball.pickupCd = 0;
+          ball.isLiveRebound = true;
           if (Math.abs(ball.x - closestX) >= Math.abs(ball.y - closestY)) {
             ball.vx *= -0.75;
             ball.x = ball.x < hoop.boardX ? bLeft - ball.r : bRight + ball.r;
@@ -1328,6 +1417,8 @@ function stepPlay() {
           const dy = ball.y - hoop.rimY;
           const distR = Math.hypot(dx, dy);
           if (distR < ball.r + 4 && distR > 0) {
+            ball.pickupCd = 0;
+            ball.isLiveRebound = true;
             const ang = Math.atan2(dy, dx);
             ball.x = edgeX + Math.cos(ang) * (ball.r + 4);
             ball.y = hoop.rimY + Math.sin(ang) * (ball.r + 4);
@@ -1356,10 +1447,38 @@ function stepPlay() {
       }
     }
 
-    if (ball.owner === null && ball.pickupCd <= 0) {
-      for (const p of players) {
-        if (p && p.knockedDownTimer === 0 && Math.hypot(ball.x - p.x, ball.y - (p.footY - p.h * 0.5)) < 58) {
-          ball.owner = p.idx; ball.dribblePhase = 0; shotClock = 24; break;
+    // 籃板球爭搶：跳在空中的球員擁有更大的抓籃板半徑（76px），優先抓下高空籃板！
+    if (ball.owner === null && ball.pickupCd <= 0 && !ball.scored) {
+      const candidates = [...players].sort((a, b) => (a.footY - b.footY)); // 跳得較高的優先判定籃板
+      for (const p of candidates) {
+        if (!p || p.knockedDownTimer > 0) continue;
+        const isAir = p.footY < FLOOR_Y - 8;
+        const grabRadius = isAir ? 76 : 56;
+        const centerY = p.footY - p.h * (isAir ? 0.68 : 0.5);
+        if (Math.hypot(ball.x - p.x, ball.y - centerY) < grabRadius) {
+          ball.owner = p.idx;
+          ball.dribblePhase = 0;
+          shotClock = 24.0;
+
+          if (ball.isLiveRebound && ball.lastShooter !== null) {
+            const isDefReb = p.idx !== ball.lastShooter;
+            p.energy = Math.min(100, p.energy + 18);
+            if (isDefReb) {
+              p.mustClear = !hasClearedBall(p);
+              showBanner(
+                p.mustClear
+                  ? `DEFENSIVE REBOUND BY #${p.number}! CLEAR TO 3PT LINE!`
+                  : `DEFENSIVE REBOUND BY #${p.number}!`,
+                85, "#00f5ff"
+              );
+            } else {
+              p.mustClear = false;
+              showBanner(`OFFENSIVE REBOUND BY #${p.number}!`, 75, "#2ed573");
+            }
+          }
+          ball.isLiveRebound = false;
+          ball.lastShooter = null;
+          break;
         }
       }
     }
