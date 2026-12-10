@@ -120,7 +120,7 @@ const leftHoop = { rimX: 120, rimY: 225, rimR: 25, threeX: 120 + 310, ftX: 265, 
 
 let vsBot = false;
 let gameState = "SELECT";
-let p1Idx = 0, p2Idx = 1;
+let p1Idx = 19, p2Idx = 16; // 預設 1P 尤因 (#33 大猩猩變身扣籃) vs 2P 卡特 (#15 垂直 20 圈 360)
 let p1Ready = false, p2Ready = false;
 let players = [];
 let ball = {};
@@ -153,6 +153,16 @@ function drawRoundedRect(x, y, w, h, r) {
   ctx.arcTo(x, y + h, x, y, rad);
   ctx.arcTo(x, y, x + w, y, rad);
   ctx.closePath();
+}
+
+function drawLimb(x1, y1, x2, y2, color, width, cap = "round") {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = cap;
+  ctx.beginPath();
+  ctx.moveTo(x1, y1);
+  ctx.lineTo(x2, y2);
+  ctx.stroke();
 }
 
 function resetBall() {
@@ -274,7 +284,7 @@ function startSmoothDunk(p, style = "NORMAL") {
   let arcH = Math.max(38, dist * 0.25);
 
   if (style === "EWING_GORILLA_SLAM") {
-    totalFrames = 52; arcH = 340;
+    totalFrames = 56; arcH = 345;
   } else if (style === "CARTER_360_WINDMILL") {
     totalFrames = 68; arcH = Math.max(95, dist * 0.36);
   } else if (["SPREAD_LEGS_DUNK", "BETWEEN_LEGS_DUNK", "DREAM_SHAKE_DUNK", "EWING_POWER_SLAM", "WINDMILL", "FLIP_DUNK", "EURO_STEP", "TOMAHAWK"].includes(style)) {
@@ -372,7 +382,7 @@ function activateSkill(p) {
     if (!frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT TO USE DUNK SKILL!`, 65, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false;
     if (sid === "EURO_STEP") p.x = Math.max(60, Math.min(WIDTH - 60, p.x + shootDir * 85));
-    showBanner(`ULTRA SKILL: #${p.number} ${p.skillName}!`, 110, "#ffa502");
+    showBanner(sid === "EWING_GORILLA_SLAM" ? "EWING BEAST GORILLA MORPH & SKY SLAM!" : `ULTRA SKILL: #${p.number} ${p.skillName}!`, 115, "#ffa502");
     startSmoothDunk(p, sid);
     return;
   }
@@ -537,8 +547,8 @@ function drawReferee() {
   const hipY = fy - 42 + bob, shY = hipY - 36, headY = shY - 14;
   const sw = act === "WALK" ? Math.sin(ph) * 12 : 0;
 
-  ctx.strokeStyle = "#19191e"; ctx.lineWidth = 8;
-  ctx.beginPath(); ctx.moveTo(rx - 4, hipY); ctx.lineTo(rx - sw, fy); ctx.moveTo(rx + 4, hipY); ctx.lineTo(rx + sw, fy); ctx.stroke();
+  drawLimb(rx - 4, hipY, rx - sw, fy, "#19191e", 8);
+  drawLimb(rx + 4, hipY, rx + sw, fy, "#19191e", 8);
 
   drawRoundedRect(rx - 14, shY, 28, 36, 5);
   ctx.fillStyle = "#f5f5f5"; ctx.fill();
@@ -559,15 +569,14 @@ function drawReferee() {
     ctx.beginPath(); ctx.arc(wPos[0], wPos[1], 14, 0, Math.PI * 2); ctx.stroke();
   }
 
-  ctx.strokeStyle = "#f5f5f5"; ctx.lineWidth = 6;
   if (act === "SHOVE") {
-    ctx.beginPath(); ctx.moveTo(rx + facing * 6, shY + 8); ctx.lineTo(rx + facing * 34, shY + 6); ctx.stroke();
+    drawLimb(rx + facing * 6, shY + 8, rx + facing * 34, shY + 6, "#f5f5f5", 6);
   } else if (act === "SIGNAL") {
-    ctx.beginPath(); ctx.moveTo(rx, shY + 4); ctx.lineTo(rx, headY - 26); ctx.stroke();
+    drawLimb(rx, shY + 4, rx, headY - 26, "#f5f5f5", 6);
     ctx.fillStyle = "#ffeb3b"; ctx.font = "bold 12px Arial"; ctx.textAlign = "center";
     ctx.fillText("FOUL! FREE THROW!", rx, headY - 36);
   } else {
-    ctx.beginPath(); ctx.moveTo(rx + facing * 6, shY + 8); ctx.lineTo(rx + facing * 10, shY + 24); ctx.stroke();
+    drawLimb(rx + facing * 6, shY + 8, rx + facing * 10, shY + 24, "#f5f5f5", 6);
   }
 }
 
@@ -605,18 +614,20 @@ function drawPlayer(p, holding) {
   const isGorilla = p.dunkAnim && p.dunkAnim.style === "EWING_GORILLA_SLAM";
 
   let scale = 1.0;
-  if (isGorilla) scale = 1.55;
+  if (isGorilla) scale = 1.68;
   else if (p.dunkAnim && p.dunkAnim.style === "EURO_STEP") scale = 1.65;
   else if (p.postDrive && p.skillId === "POST_BULLDOZE_DUNK") scale = 1.25;
   else if (p.skillTimer > 0 && p.skillId === "ALIEN_SNATCH") scale = 1.42;
 
   const totalH = p.h * scale, torsoW = p.w * scale;
   const armLen = p.arm * scale * (p.skillTimer > 0 && p.skillId === "ALIEN_SNATCH" ? 1.35 : 1.0);
-  const legLen = totalH * 0.42, torsoH = totalH * 0.36, headR = Math.max(11, totalH * 0.12);
-  const skin = isGorilla ? "#4e301c" : p.skin;
-  const jersey = isGorilla ? "#3e2616" : p.jersey;
-  const trim = isGorilla ? "#ffd700" : p.trim;
-  const thick = Math.max(6, Math.floor(torsoW / 5));
+  const legLen = totalH * 0.42, torsoH = totalH * 0.36, headR = Math.max(12, totalH * 0.13);
+
+  // 尤因大猩猩變身：深濃毛皮棕、金色胸肌光環與捶胸震波
+  const skin = isGorilla ? "#5c3419" : p.skin;
+  const jersey = isGorilla ? "#42230f" : p.jersey;
+  const trim = isGorilla ? "#fbbf24" : p.trim;
+  const thick = Math.max(6, Math.floor(torsoW / (isGorilla ? 4.2 : 5)));
 
   if (p.knockedDownTimer > 0) {
     const gy = FLOOR_Y - 12;
@@ -625,15 +636,15 @@ function drawPlayer(p, holding) {
     const shP = [cx + facing * (torsoH - 10), gy];
     const headP = [shP[0] + facing * (headR + 2), gy - 2];
 
-    ctx.strokeStyle = skin; ctx.lineWidth = thick + 1;
-    ctx.beginPath(); ctx.moveTo(hipP[0], hipP[1]); ctx.lineTo(legEnd[0], legEnd[1]); ctx.stroke();
-
-    ctx.fillStyle = p.poisoned ? "#6e23a5" : jersey;
-    ctx.strokeStyle = p.poisoned ? "#2ed573" : trim; ctx.lineWidth = 2;
+    drawLimb(hipP[0], hipP[1], legEnd[0], legEnd[1], skin, thick + 1);
     drawRoundedRect(Math.min(hipP[0], shP[0]), gy - torsoW / 2, Math.abs(shP[0] - hipP[0]), torsoW, 5);
+    ctx.fillStyle = p.poisoned ? "#6e23a5" : jersey;
+    ctx.strokeStyle = p.poisoned ? "#2ed573" : trim;
+    ctx.lineWidth = 2;
     ctx.fill(); ctx.stroke();
 
     ctx.fillStyle = p.poisoned ? "#82cd50" : skin;
+    ctx.strokeStyle = "#1e1e1e";
     ctx.beginPath(); ctx.arc(headP[0], headP[1], headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.strokeStyle = "#141414"; ctx.lineWidth = 2;
     ctx.beginPath();
@@ -650,9 +661,9 @@ function drawPlayer(p, holding) {
 
   for (let i = 0; i < p.afterimages.length; i++) {
     const [ax, ay] = p.afterimages[i];
-    ctx.strokeStyle = p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (p.sprinting ? "#3498db" : "#ffb400");
-    ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.arc(ax, ay - totalH * 0.5, torsoW * (0.35 + i * 0.08), 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (isGorilla ? "#f59e0b" : (p.sprinting ? "#3498db" : "#ffb400"));
+    ctx.lineWidth = isGorilla ? 3 : 2;
+    ctx.beginPath(); ctx.arc(ax, ay - totalH * 0.5, torsoW * (0.38 + i * 0.08), 0, Math.PI * 2); ctx.stroke();
   }
 
   if (p.specialPose === "DIRK_FLAMINGO") {
@@ -671,10 +682,8 @@ function drawPlayer(p, holding) {
     const rot = (dx, dy) => [cx + dx * Math.cos(ang) - dy * Math.sin(ang), cy + dx * Math.sin(ang) + dy * Math.cos(ang)];
     const hipP = rot(0, torsoH * 0.45), shP = rot(0, -torsoH * 0.45), headP = rot(0, -torsoH * 0.45 - headR - 2);
     const handP = rot(facing * 14, -torsoH * 0.45 - headR - armLen * 0.85);
-    ctx.strokeStyle = jersey; ctx.lineWidth = torsoW;
-    ctx.beginPath(); ctx.moveTo(hipP[0], hipP[1]); ctx.lineTo(shP[0], shP[1]); ctx.stroke();
-    ctx.strokeStyle = skin; ctx.lineWidth = thick;
-    ctx.beginPath(); ctx.moveTo(shP[0], shP[1]); ctx.lineTo(handP[0], handP[1]); ctx.stroke();
+    drawLimb(hipP[0], hipP[1], shP[0], shP[1], jersey, torsoW);
+    drawLimb(shP[0], shP[1], handP[0], handP[1], skin, thick);
     ctx.fillStyle = skin; ctx.beginPath(); ctx.arc(headP[0], headP[1], headR, 0, Math.PI * 2); ctx.fill();
     p.handBallPos = handP;
     return;
@@ -696,66 +705,125 @@ function drawPlayer(p, holding) {
   const shCx = cx + leanX;
   const headY = shY - headR - 2;
 
-  let leg1End = [cx, footY], leg2End = [cx, footY];
+  // 關節腿部（髖 -> 膝 -> 腳）
+  let leg1Mid = [cx, (hipY + footY) / 2], leg1End = [cx, footY];
+  let leg2Mid = [cx, (hipY + footY) / 2], leg2End = [cx, footY];
   if (isSpin20) {
     const sp = 12 * spinScale;
-    leg1End = [cx - sp, footY]; leg2End = [cx + sp, footY];
+    leg1Mid = [cx - sp * 0.7, (hipY + footY) / 2]; leg1End = [cx - sp, footY];
+    leg2Mid = [cx + sp * 0.7, (hipY + footY) / 2]; leg2End = [cx + sp, footY];
   } else if (p.dunkAnim && p.dunkAnim.style === "SPREAD_LEGS_DUNK") {
     const sp = legLen * 0.72;
-    leg1End = [cx - facing * sp, footY - 10]; leg2End = [cx + facing * sp, footY - 16];
+    leg1Mid = [cx - facing * sp * 0.5, hipY + legLen * 0.45]; leg1End = [cx - facing * sp, footY - 10];
+    leg2Mid = [cx + facing * sp * 0.5, hipY + legLen * 0.4]; leg2End = [cx + facing * sp, footY - 16];
   } else if (p.specialPose === "DIRK_FLAMINGO") {
-    leg1End = [cx - facing * 16, footY]; leg2End = [cx + facing * 26, hipY + legLen * 0.35];
+    leg1Mid = [cx - facing * 8, (hipY + footY) / 2]; leg1End = [cx - facing * 16, footY];
+    leg2Mid = [cx + facing * 28, hipY + 4]; leg2End = [cx + facing * 26, hipY + legLen * 0.35];
   } else {
     const sw = phase > 0 && !isAir ? Math.sin(phase) * legLen * (p.sprinting ? 0.52 : 0.36) : (isAir ? 14 : 0);
-    leg1End = [cx - sw, footY]; leg2End = [cx + sw, footY];
+    leg1Mid = [cx - sw * 0.55, hipY + legLen * 0.48]; leg1End = [cx - sw, footY];
+    leg2Mid = [cx + sw * 0.55, hipY + legLen * 0.48]; leg2End = [cx + sw, footY];
   }
 
-  ctx.strokeStyle = skin; ctx.lineWidth = thick + 1;
-  ctx.beginPath(); ctx.moveTo(cx, hipY); ctx.lineTo(leg1End[0], leg1End[1]); ctx.moveTo(cx, hipY); ctx.lineTo(leg2End[0], leg2End[1]); ctx.stroke();
+  drawLimb(cx, hipY, leg1Mid[0], leg1Mid[1], skin, thick + 1);
+  drawLimb(leg1Mid[0], leg1Mid[1], leg1End[0], leg1End[1], skin, thick);
+  drawLimb(cx, hipY, leg2Mid[0], leg2Mid[1], skin, thick + 1);
+  drawLimb(leg2Mid[0], leg2Mid[1], leg2End[0], leg2End[1], skin, thick);
 
+  // 球鞋細節
+  drawRoundedRect(leg1End[0] - 6, leg1End[1] - 5, 13, 6, 3);
+  ctx.fillStyle = "#f8fafc"; ctx.fill();
+  drawRoundedRect(leg2End[0] - 6, leg2End[1] - 5, 14, 6, 3);
+  ctx.fillStyle = trim; ctx.fill();
+
+  // 球褲與立體圓角球衣 + 領口 & 側邊條紋
   const drawW = isSpin20 ? Math.max(8, torsoW * Math.abs(spinScale)) : torsoW;
-  ctx.fillStyle = jersey; ctx.strokeStyle = trim; ctx.lineWidth = 2;
   drawRoundedRect(cx - drawW / 2, hipY - 3, drawW, legLen * 0.38, 4);
+  ctx.fillStyle = jersey; ctx.strokeStyle = trim; ctx.lineWidth = 2;
   ctx.fill(); ctx.stroke();
 
-  drawRoundedRect(shCx - drawW / 2, shY, drawW, torsoH, 6);
+  drawRoundedRect(shCx - drawW / 2, shY, drawW, torsoH, 7);
+  ctx.fillStyle = jersey; ctx.strokeStyle = trim; ctx.lineWidth = 2.5;
   ctx.fill(); ctx.stroke();
 
+  // 球衣領口與側邊飾條
   ctx.strokeStyle = trim; ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.moveTo(shCx - drawW / 2 + 3, shY + 5); ctx.lineTo(shCx - drawW / 2 + 3, shY + torsoH - 4);
-  ctx.moveTo(shCx + drawW / 2 - 3, shY + 5); ctx.lineTo(shCx + drawW / 2 - 3, shY + torsoH - 4);
+  ctx.arc(shCx, shY, Math.max(4, drawW * 0.24), 0, Math.PI);
   ctx.stroke();
+
+  ctx.beginPath();
+  ctx.moveTo(shCx - drawW / 2 + 3, shY + 6); ctx.lineTo(shCx - drawW / 2 + 3, shY + torsoH - 4);
+  ctx.moveTo(shCx + drawW / 2 - 3, shY + 6); ctx.lineTo(shCx + drawW / 2 - 3, shY + torsoH - 4);
+  ctx.stroke();
+
+  // 尤因大猩猩胸口怒吼光環
+  if (isGorilla) {
+    const pulseR = 18 + Math.sin(performance.now() * 0.03) * 6;
+    ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(shCx, shY + torsoH * 0.45, pulseR, 0, Math.PI * 2); ctx.stroke();
+  }
 
   if (!isSpin20 || Math.abs(spinScale) > 0.35) {
     ctx.fillStyle = isLightHex(jersey) ? "#141414" : "#ffffff";
     ctx.font = "bold 14px Arial"; ctx.textAlign = "center";
-    ctx.fillText(p.number, shCx, shY + torsoH * 0.62);
+    ctx.fillText(p.number, shCx, shY + torsoH * 0.65);
   }
 
+  // 頭部、頭髮／頭帶、雙眼與表情
   ctx.fillStyle = skin; ctx.strokeStyle = "#141414"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(shCx, headY, headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
   if (!isGorilla) {
-    ctx.strokeStyle = trim; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(shCx - headR + 1, headY - headR * 0.45); ctx.lineTo(shCx + headR - 1, headY - headR * 0.45); ctx.stroke();
-
-    const eyeX = shCx + facing * (headR * 0.38);
-    const eyeY = headY - 1;
-    ctx.fillStyle = "#ffffff";
-    ctx.beginPath(); ctx.arc(eyeX, eyeY, 3.6, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = "#111827";
-    ctx.beginPath(); ctx.arc(eyeX + facing * 1.1, eyeY, 2.0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#111827"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(eyeX - 4, eyeY - 4.5); ctx.lineTo(eyeX + 4, eyeY - 3.5); ctx.stroke();
-  } else {
-    ctx.fillStyle = "#a57855";
-    drawRoundedRect(shCx + (facing === 1 ? 0 : -headR - 4), headY - 1, headR + 4, headR * 0.85, 5);
+    // 頭頂深色髮帽輪廓
+    ctx.fillStyle = "#1f2937";
+    ctx.beginPath();
+    ctx.arc(shCx, headY - 2, headR, Math.PI * 1.05, Math.PI * 1.95);
     ctx.fill();
-    ctx.fillStyle = "#ff3232";
-    ctx.beginPath(); ctx.arc(shCx + facing * 5, headY - 4, 3, 0, Math.PI * 2); ctx.fill();
+
+    // 頭帶
+    ctx.strokeStyle = trim; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(shCx - headR + 1, headY - headR * 0.42); ctx.lineTo(shCx + headR - 1, headY - headR * 0.42); ctx.stroke();
+
+    // 雙眼與瞳孔（前眼與略微錯開的後眼，讓側臉更有立體感）
+    const frontEyeX = shCx + facing * (headR * 0.42);
+    const backEyeX = shCx + facing * (headR * 0.05);
+    const eyeY = headY - 0.5;
+
+    for (const [ex, er] of [[backEyeX, 3.0], [frontEyeX, 3.8]]) {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(ex, eyeY, er, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0f172a";
+      ctx.beginPath(); ctx.arc(ex + facing * 1.2, eyeY, er * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ex - 4, eyeY - er - 1.5); ctx.lineTo(ex + 4, eyeY - er - 0.5); ctx.stroke();
+    }
+  } else {
+    // 明顯大猩猩造型：大猩猩耳朵、寬厚毛茸口鼻、暴牙與熾紅雙眼
+    ctx.fillStyle = "#42230f";
+    ctx.strokeStyle = "#141414"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(shCx - facing * (headR * 0.85), headY - 2, headR * 0.42, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "#b07d56";
+    drawRoundedRect(shCx - headR * 0.35, headY - 1, facing * (headR * 1.25), headR * 0.92, 6);
+    ctx.fill(); ctx.stroke();
+
+    // 獠牙
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(shCx + facing * 6, headY + 5);
+    ctx.lineTo(shCx + facing * 9, headY + 11);
+    ctx.lineTo(shCx + facing * 12, headY + 5);
+    ctx.fill();
+
+    // 兇狠紅眼
+    ctx.fillStyle = "#ff2a2a";
+    ctx.beginPath(); ctx.arc(shCx + facing * (headR * 0.45), headY - 4, 3.8, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#ffd700";
+    ctx.beginPath(); ctx.arc(shCx + facing * (headR * 0.45) + facing * 1, headY - 4, 1.6, 0, Math.PI * 2); ctx.fill();
   }
 
+  // 關節手臂（肩 -> 肘 -> 手）
   const shPos = [shCx + facing * (drawW / 4), shY + 6];
   let handPos = [shCx + facing * 12, shY + armLen * 0.6];
 
@@ -764,7 +832,7 @@ function drawPlayer(p, holding) {
     if (st === "CARTER_360_WINDMILL") {
       handPos = [cx + spinScale * armLen * 0.7, headY - armLen * 0.75];
       ctx.fillStyle = "#ffd700"; ctx.font = "bold 13px Arial"; ctx.textAlign = "center";
-      ctx.fillText(`20x 360° (${Math.min(20, Math.floor(prog * 20) + 1)}/20)`, cx, headY - 26);
+      ctx.fillText(`20x 360° (${Math.min(20, Math.floor(prog * 20) + 1)}/20)`, cx, headY - 28);
     } else if (st === "BETWEEN_LEGS_DUNK") {
       handPos = prog < 0.5 ? [cx - facing * 14 + facing * (prog * 2) * 28, hipY + legLen * 0.52] : [shCx + facing * ((prog - 0.5) * 2) * armLen * 0.9, headY - ((prog - 0.5) * 2) * armLen * 0.7];
     } else if (st === "WINDMILL") {
@@ -787,8 +855,12 @@ function drawPlayer(p, holding) {
     handPos = [shCx + facing * armLen * 0.55, hipY + Math.abs(Math.sin(ball.dribblePhase)) * 10];
   }
 
-  ctx.strokeStyle = skin; ctx.lineWidth = thick;
-  ctx.beginPath(); ctx.moveTo(shPos[0], shPos[1]); ctx.lineTo(handPos[0], handPos[1]); ctx.stroke();
+  const elbowX = (shPos[0] + handPos[0]) / 2 + facing * 4;
+  const elbowY = (shPos[1] + handPos[1]) / 2 + 4;
+  drawLimb(shPos[0], shPos[1], elbowX, elbowY, skin, thick);
+  drawLimb(elbowX, elbowY, handPos[0], handPos[1], skin, thick);
+  ctx.fillStyle = skin;
+  ctx.beginPath(); ctx.arc(handPos[0], handPos[1], thick * 0.52, 0, Math.PI * 2); ctx.fill();
 }
 
 function drawScene() {
@@ -1163,8 +1235,42 @@ function stepPlay() {
     if (ball.x - ball.r < 0 || ball.x + ball.r > WIDTH) { ball.vx *= -0.78; ball.x = Math.max(ball.r, Math.min(WIDTH - ball.r, ball.x)); }
     if (ball.y + ball.r >= FLOOR_Y) { ball.y = FLOOR_Y - ball.r; ball.vy *= -0.72; ball.vx *= 0.88; ball.lastShooter = null; ball.guaranteedMake = false; ball.bankShot = false; ball.effectTheme = "FLAME"; }
 
+    // 籃板與籃框邊緣物理反彈
     for (const [scorerIdx, hoop] of [[0, rightHoop], [1, leftHoop]]) {
       if (!players[scorerIdx]) continue;
+
+      if (!ball.guaranteedMake) {
+        // 籃板碰撞（寬 10、高 100，中心在 hoop.boardX, y: 145~245）
+        const bLeft = hoop.boardX - 5, bRight = hoop.boardX + 5, bTop = 145, bBottom = 245;
+        const closestX = Math.max(bLeft, Math.min(ball.x, bRight));
+        const closestY = Math.max(bTop, Math.min(ball.y, bBottom));
+        const distB = Math.hypot(ball.x - closestX, ball.y - closestY);
+        if (distB < ball.r) {
+          if (Math.abs(ball.x - closestX) >= Math.abs(ball.y - closestY)) {
+            ball.vx *= -0.75;
+            ball.x = ball.x < hoop.boardX ? bLeft - ball.r : bRight + ball.r;
+          } else {
+            ball.vy *= -0.72;
+            ball.y = ball.y < closestY ? bTop - ball.r : bBottom + ball.r;
+          }
+        }
+
+        // 籃框左右鐵圈邊緣反彈
+        for (const edgeX of [hoop.rimX - hoop.rimR, hoop.rimX + hoop.rimR]) {
+          const dx = ball.x - edgeX;
+          const dy = ball.y - hoop.rimY;
+          const distR = Math.hypot(dx, dy);
+          if (distR < ball.r + 4 && distR > 0) {
+            const ang = Math.atan2(dy, dx);
+            ball.x = edgeX + Math.cos(ang) * (ball.r + 4);
+            ball.y = hoop.rimY + Math.sin(ang) * (ball.r + 4);
+            const spd = Math.hypot(ball.vx, ball.vy) * 0.68;
+            ball.vx = Math.cos(ang) * spd;
+            ball.vy = Math.sin(ang) * spd;
+          }
+        }
+      }
+
       const inHoopX = Math.abs(ball.x - hoop.rimX) < hoop.rimR - 4;
       if (inHoopX && ball.prevY >= hoop.rimY && ball.y < hoop.rimY && ball.vy < 0) {
         ball.y = hoop.rimY + 4; ball.vy = Math.abs(ball.vy) * 0.65; hoop.netSwish = 0.5;
