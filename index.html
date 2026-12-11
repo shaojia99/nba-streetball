@@ -133,7 +133,7 @@
 </head>
 <body>
   <div class="topbar">
-    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Dual Touch Controls &amp; Tuned Speed</div>
+    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Active Defense &amp; Poster Dunk Edition</div>
     <div>
       <button class="btn secondary" id="btnTouchToggle">Touch Pad: ON</button>
       <button class="btn secondary" id="btnMode">Mode: 2P Local</button>
@@ -325,9 +325,13 @@ function spawnSparks(x, y, color = "#ffd700", count = 10) {
   }
 }
 
+// 技能 20% 被防守前提：對手必須做出防守動作（按住防守、跳起或抄球/蓋帽）且未倒地
 function rollSkillDefended(attacker, defender, skillType) {
   if (skillType === "KAWHI_CYBORG_DUNK") return false;
-  if (!defender) return false;
+  if (!defender || defender.knockedDownTimer > 0) return false;
+  const isActivelyDefending = defender.guarding || defender.footY < FLOOR_Y - 10 || defender.stealAnim > 0;
+  if (!isActivelyDefending) return false;
+
   if (Math.random() < 0.20) {
     spawnBlockEffect(defender.x, defender.footY - defender.h * 0.65);
     spawnSparks(defender.x, defender.footY - defender.h * 0.65, "#ff4757", 14);
@@ -535,6 +539,8 @@ function startSmoothDunk(p, style = "NORMAL") {
     totalFrames = 54; arcH = Math.max(210, dist * 0.52);
   } else if (style === "KAWHI_CYBORG_DUNK") {
     totalFrames = 46; arcH = Math.max(125, dist * 0.42);
+  } else if (style === "POSTER_DUNK") {
+    totalFrames = 38; arcH = Math.max(105, dist * 0.38);
   } else if (["SPREAD_LEGS_DUNK", "BETWEEN_LEGS_DUNK", "EWING_POWER_SLAM", "WINDMILL", "FLIP_DUNK", "EURO_STEP", "TOMAHAWK", "KG_WEREWOLF_HOWL_DUNK", "WADE_FLASH_5X_DUNK", "MORANT_GUN_GRENADE_DUNK", "FLAGG_SELF_ALLEY_OOP"].includes(style)) {
     totalFrames = 44; arcH = Math.max(90, dist * 0.36);
   }
@@ -812,7 +818,14 @@ function triggerOffense(p) {
   const isAir = p.footY < FLOOR_Y - 10;
 
   if (isAir && distRim < p.dunkDist) {
-    startSmoothDunk(p, "NORMAL");
+    // 灌籃 20% 機率強制隔扣（前提：對手在前方且未倒地）
+    const defInFront = def && def.knockedDownTimer <= 0 && hasDefenderInFront(p, def, 180);
+    if (defInFront && Math.random() < 0.20) {
+      showBanner(`POSTER DUNK! #${p.number} 強制隔扣!`, 90, "#ff4757");
+      startSmoothDunk(p, "POSTER_DUNK");
+    } else {
+      startSmoothDunk(p, "NORMAL");
+    }
     return;
   }
 
@@ -1092,6 +1105,7 @@ function drawPlayer(p, holding) {
   const isSpin20 = p.dunkAnim && p.dunkAnim.style === "CARTER_360_WINDMILL";
   const isGorilla = p.dunkAnim && p.dunkAnim.style === "EWING_GORILLA_SLAM";
   const isCyborg = p.dunkAnim && p.dunkAnim.style === "KAWHI_CYBORG_DUNK";
+  const isPoster = p.dunkAnim && p.dunkAnim.style === "POSTER_DUNK";
   const isWerewolf = (p.skillSeq && p.skillSeq.type === "KG_WEREWOLF_HOWL_DUNK") || (p.dunkAnim && p.dunkAnim.style === "KG_WEREWOLF_HOWL_DUNK");
   const isFlash = (p.skillSeq && p.skillSeq.type === "WADE_FLASH_5X_DUNK") || (p.dunkAnim && p.dunkAnim.style === "WADE_FLASH_5X_DUNK");
   const isDreamShake = p.skillSeq && p.skillSeq.type === "DREAM_SHAKE_DUNK";
@@ -1101,6 +1115,7 @@ function drawPlayer(p, holding) {
   if (isGorilla) scale = 1.68;
   else if (isWerewolf) scale = 1.52;
   else if (isCyborg) scale = 1.35;
+  else if (isPoster) scale = 1.18;
   else if (p.dunkAnim && p.dunkAnim.style === "EURO_STEP") scale = 1.65;
   else if (p.postDrive && p.skillId === "POST_BULLDOZE_DUNK") scale = 1.25;
   else if (p.skillTimer > 0 && p.skillId === "ALIEN_SNATCH") scale = 1.42;
@@ -1149,7 +1164,7 @@ function drawPlayer(p, holding) {
 
   if (p.skillSeq || p.dunkAnim || p.postDrive || p.skillTimer > 0) {
     const auraR = totalH * 0.58 + Math.sin(performance.now() * 0.025) * 6;
-    const auraColor = isCyborg ? "#00f5ff" : (isWerewolf ? "#22c55e" : "#fbbf24");
+    const auraColor = isCyborg ? "#00f5ff" : (isPoster ? "#ff4757" : (isWerewolf ? "#22c55e" : "#fbbf24"));
     ctx.strokeStyle = auraColor;
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(cx, footY - totalH * 0.5, auraR, 0, Math.PI * 2); ctx.stroke();
@@ -1189,8 +1204,8 @@ function drawPlayer(p, holding) {
 
   for (let i = 0; i < p.afterimages.length; i++) {
     const [ax, ay] = p.afterimages[i];
-    ctx.strokeStyle = isCyborg ? "#00f5ff" : (isFlash ? "#facc15" : (p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (isDreamShake || isAiAnkle ? "#ffd700" : (isGorilla ? "#f59e0b" : (isWerewolf ? "#22c55e" : (p.sprinting ? "#3498db" : "#ffb400"))))));
-    ctx.lineWidth = isCyborg || isFlash || isDreamShake || isAiAnkle || isGorilla || isWerewolf ? 3 : 2;
+    ctx.strokeStyle = isCyborg ? "#00f5ff" : (isPoster ? "#ff4757" : (isFlash ? "#facc15" : (p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (isDreamShake || isAiAnkle ? "#ffd700" : (isGorilla ? "#f59e0b" : (isWerewolf ? "#22c55e" : (p.sprinting ? "#3498db" : "#ffb400")))))));
+    ctx.lineWidth = isCyborg || isPoster || isFlash || isDreamShake || isAiAnkle || isGorilla || isWerewolf ? 3 : 2;
     ctx.beginPath(); ctx.arc(ax, ay - totalH * 0.5, torsoW * (0.38 + i * 0.08), 0, Math.PI * 2); ctx.stroke();
   }
 
@@ -1672,11 +1687,21 @@ function stepPlay() {
     if (bp.life <= 0) bloodParticles.splice(i, 1);
   }
 
+  // 莫蘭特子彈：碰到對手才會造成暈眩與擊退
   for (let i = bulletParticles.length - 1; i >= 0; i--) {
     const b = bulletParticles[i];
     b.x += b.vx;
     b.y += b.vy;
     b.life -= 1;
+    const victim = players[b.victimIdx];
+    if (victim && b.life > 0 && Math.abs(b.x - victim.x) < 28 && b.y >= victim.footY - victim.h && b.y <= victim.footY) {
+      victim.knockedDownTimer = Math.max(victim.knockedDownTimer, 45);
+      victim.poisoned = false;
+      victim.slideVx = Math.sign(b.vx) * 6;
+      spawnSparks(b.x, b.y, "#ff4757", 6);
+      screenShake = 6;
+      b.life = 0;
+    }
     if (b.life <= 0) bulletParticles.splice(i, 1);
   }
 
@@ -1702,7 +1727,7 @@ function stepPlay() {
     if (grenadeObj.y >= FLOOR_Y - 8) {
       spawnExplosion(grenadeObj.x, FLOOR_Y - 28);
       const victim = players[grenadeObj.victimIdx];
-      if (victim) {
+      if (victim && Math.abs(victim.x - grenadeObj.x) < 110) {
         victim.knockedDownTimer = 115;
         victim.poisoned = false;
         victim.slideVx = grenadeObj.dir * 13;
@@ -1834,11 +1859,11 @@ function stepPlay() {
               y: baseY,
               vx: seq.shootDir * 23,
               vy: spreadVy,
-              life: 20
+              life: 24,
+              victimIdx: def ? def.idx : (1 - p.idx)
             });
           }
-          spawnBrawlSmoke(def ? def.x : p.x + seq.shootDir * 140, FLOOR_Y - 18);
-          screenShake = 9;
+          screenShake = 7;
         }
         if (seq.frame >= seq.sprayFrames) {
           seq.stage = "THROW_GRENADE"; seq.frame = 0;
@@ -1960,12 +1985,13 @@ function stepPlay() {
       if (Math.floor(da.frame) % 2 === 0) {
         p.afterimages.push([p.x, p.footY]);
         if (p.afterimages.length > 8) p.afterimages.shift();
-        spawnSparks(p.x, p.footY - p.h * 0.5, da.style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : "#fbbf24", 3);
+        spawnSparks(p.x, p.footY - p.h * 0.5, da.style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : (da.style === "POSTER_DUNK" ? "#ff4757" : "#fbbf24"), 3);
       }
       p.x = da.startX + (da.targetX - da.startX) * da.progress;
       p.footY = (da.startY + (da.targetY - da.startY) * da.progress) - Math.sin(da.progress * Math.PI) * da.arcH;
 
-      if (da.frame === 1 && !["NORMAL", "KAWHI_CYBORG_DUNK"].includes(da.style) && rollSkillDefended(p, def, da.style)) {
+      // 扣籃技能（除 Kawhi 100% 必進與強制隔扣 POSTER_DUNK 外）在對手有防守動作時 20% 機率被防住
+      if (da.frame === 1 && !["NORMAL", "POSTER_DUNK", "KAWHI_CYBORG_DUNK"].includes(da.style) && rollSkillDefended(p, def, da.style)) {
         deflectSkillBall(p, def);
         continue;
       }
@@ -1990,14 +2016,22 @@ function stepPlay() {
         p.targetHoop.netSwish = 1.6; p.targetHoop.netPhase = 0;
         ball.owner = null; ball.scored = true; ball.x = p.targetHoop.rimX; ball.y = p.targetHoop.rimY + 8; ball.vx = 0; ball.vy = 9.0;
         p.score += 2; p.energy = Math.min(100, p.energy + 25);
-        spawnSparks(p.targetHoop.rimX, p.targetHoop.rimY, style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : "#fbbf24", 18);
-        screenShake = style === "EWING_GORILLA_SLAM" || p.name === "Shaq O'Neal" ? 26 : 22;
+
+        if (style === "POSTER_DUNK" && def) {
+          def.knockedDownTimer = 95;
+          def.poisoned = false;
+          def.slideVx = p.facing * 14;
+          spawnSparks(def.x, def.footY - def.h * 0.5, "#ff4757", 18);
+        }
+
+        spawnSparks(p.targetHoop.rimX, p.targetHoop.rimY, style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : (style === "POSTER_DUNK" ? "#ff4757" : "#fbbf24"), 18);
+        screenShake = style === "EWING_GORILLA_SLAM" || p.name === "Shaq O'Neal" || style === "POSTER_DUNK" ? 26 : 22;
         showBanner(
           style === "KAWHI_CYBORG_DUNK"
             ? `CYBORG KAWHI LIGHTNING SLAM! +2`
-            : `EXPLOSIVE DUNK BY #${p.number} ${p.name}! +2`,
+            : (style === "POSTER_DUNK" ? `POSTERIZED! #${p.number} ${p.name} 隔扣得分! +2` : `EXPLOSIVE DUNK BY #${p.number} ${p.name}! +2`),
           85,
-          style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : "#ffa502"
+          style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : (style === "POSTER_DUNK" ? "#ff4757" : "#ffa502")
         );
         if (p.score >= WIN_SCORE) endGame(p);
         else givePossession(1 - p.idx);
@@ -2314,7 +2348,6 @@ function bindTouchButton(el, code, isMomentary = false) {
   el.addEventListener("pointerleave", onUp, { passive: false });
 }
 
-// 1P 觸控按鈕
 bindTouchButton(document.getElementById("p1Left"), "KeyA", false);
 bindTouchButton(document.getElementById("p1Right"), "KeyD", false);
 bindTouchButton(document.getElementById("p1Jump"), "KeyW", false);
@@ -2322,7 +2355,6 @@ bindTouchButton(document.getElementById("p1Shoot"), "KeyS", false);
 bindTouchButton(document.getElementById("p1Steal"), "KeyE", true);
 bindTouchButton(document.getElementById("p1Skill"), "KeyQ", true);
 
-// 2P 觸控按鈕
 bindTouchButton(document.getElementById("p2Left"), "ArrowLeft", false);
 bindTouchButton(document.getElementById("p2Right"), "ArrowRight", false);
 bindTouchButton(document.getElementById("p2Jump"), "ArrowUp", false);
