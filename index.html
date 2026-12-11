@@ -2,10 +2,10 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>30 NBA Stars 1v1 Streetball</title>
   <style>
-    * { box-sizing: border-box; user-select: none; }
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
     body {
       margin: 0;
       min-height: 100vh;
@@ -16,8 +16,9 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding: 14px;
-      gap: 10px;
+      padding: 10px;
+      gap: 8px;
+      touch-action: manipulation;
     }
     .topbar {
       width: 960px;
@@ -26,7 +27,7 @@
       justify-content: space-between;
       align-items: center;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       font-size: 13px;
       color: #cbd5e1;
     }
@@ -35,8 +36,8 @@
       color: #fff;
       border: none;
       border-radius: 6px;
-      padding: 6px 12px;
-      font-size: 13px;
+      padding: 6px 11px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
     }
@@ -53,6 +54,7 @@
       height: auto;
       display: block;
       cursor: pointer;
+      touch-action: none;
     }
     .controls-info {
       width: 960px;
@@ -60,14 +62,66 @@
       font-size: 12px;
       color: #94a3b8;
       text-align: center;
-      line-height: 1.5;
+      line-height: 1.45;
+    }
+    .touch-pad {
+      width: 960px;
+      max-width: 100%;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 6px 4px;
+      touch-action: none;
+    }
+    .touch-pad.active {
+      display: flex;
+    }
+    .move-group, .action-group {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .t-btn {
+      min-width: 64px;
+      height: 58px;
+      padding: 0 14px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      background: rgba(30, 41, 59, 0.92);
+      color: #f8fafc;
+      font-size: 14px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+    }
+    .t-btn.pressed {
+      transform: scale(0.94);
+      background: #2563eb;
+      border-color: #93c5fd;
+    }
+    .t-btn.jump { background: rgba(14, 116, 144, 0.92); }
+    .t-btn.jump.pressed { background: #0284c7; }
+    .t-btn.shoot { background: rgba(180, 83, 9, 0.92); }
+    .t-btn.shoot.pressed { background: #d97706; }
+    .t-btn.steal { background: rgba(153, 27, 27, 0.92); }
+    .t-btn.steal.pressed { background: #dc2626; }
+    .t-btn.skill { background: rgba(109, 40, 217, 0.95); border-color: #fde047; color: #fef08a; }
+    .t-btn.skill.pressed { background: #7c3aed; }
+    @media (max-width: 768px) {
+      .t-btn { min-width: 56px; height: 54px; font-size: 13px; }
     }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Cyborg Kawhi Lightning Edition</div>
+    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Mobile Touch Ready</div>
     <div>
+      <button class="btn secondary" id="btnTouchToggle">Touch Pad: ON</button>
       <button class="btn secondary" id="btnMode">Mode: 2P Local</button>
       <button class="btn start" id="btnStartNow">Start Match Now</button>
       <button class="btn" id="btnRestart">Select / Restart</button>
@@ -76,9 +130,22 @@
 
   <canvas id="game" width="960" height="540" tabindex="0"></canvas>
 
+  <div class="touch-pad active" id="touchPad">
+    <div class="move-group">
+      <button class="t-btn" id="tLeft">◀ LEFT</button>
+      <button class="t-btn" id="tRight">RIGHT ▶</button>
+    </div>
+    <div class="action-group">
+      <button class="t-btn jump" id="tJump">JUMP</button>
+      <button class="t-btn shoot" id="tShoot">SHOOT/GUARD</button>
+      <button class="t-btn steal" id="tSteal">STEAL</button>
+      <button class="t-btn skill" id="tSkill">SKILL</button>
+    </div>
+  </div>
+
   <div class="controls-info">
-    1P: [A/D] Move (Double-Tap Sprint) · [W] Jump/Rebound · [S] Shoot / Hold Guard · [E] Steal/Block · [Q] Skill<br/>
-    2P: [←/→] Move (Double-Tap Sprint) · [↑] Jump/Rebound · [↓] Shoot / Hold Guard · [.] Steal/Block · [/] Skill
+    PC: 1P [A/D] Move (2x Tap Sprint) · [W] Jump · [S] Shoot/Guard · [E] Steal · [Q] Skill | 2P [←/→] · [↑] · [↓] · [.] · [/]<br/>
+    Mobile: Use Left/Right to Move (Double-Tap to Sprint) &amp; Right Buttons to Jump, Shoot/Guard, Steal, or Skill.
   </div>
 
 <script>
@@ -187,7 +254,6 @@ function drawLimb(x1, y1, x2, y2, color, width, cap = "round") {
   ctx.stroke();
 }
 
-// 繪製藍色閃電鋸齒電弧
 function drawBlueLightningBolt(x1, y1, x2, y2, segments = 5, jitter = 12) {
   ctx.save();
   ctx.strokeStyle = "#00f5ff";
@@ -228,7 +294,6 @@ function spawnSparks(x, y, color = "#ffd700", count = 10) {
   }
 }
 
-// 倫納德冷血機器人扣籃 100% 必進；其餘技能 20% 機率被防守住
 function rollSkillDefended(attacker, defender, skillType) {
   if (skillType === "KAWHI_CYBORG_DUNK") return false;
   if (!defender) return false;
@@ -497,7 +562,6 @@ function activateSkill(p) {
   const shootDir = hoop.rimX > p.x ? 1 : -1;
   const frontcourt = isFrontcourt(p);
 
-  // 1. Draymond Green (#23): 免持球可發動，繞到對方後面鎖喉放倒並踩在腳下，最後投籃
   if (sid === "DRAYMOND_CHOKE_STOMP") {
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.afterimages = [];
     ball.owner = p.idx; ball.pickupCd = 20; ball.isLiveRebound = false;
@@ -513,7 +577,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 2. Kawhi Leonard (#2): 變身冷血機器人起跳爆扣 + 藍色閃電特效（100% 必進）
   if (sid === "KAWHI_CYBORG_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL TO DUNK!`, 55, "#ff6b81");
     if (!frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT TO USE DUNK SKILL!`, 65, "#ff6b81");
@@ -525,7 +588,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 3. Cooper Flagg (#2): 把球丟向籃板反彈隔扣對手
   if (sid === "FLAGG_SELF_ALLEY_OOP") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     if (!frontcourt) return showBanner(`#${p.number} MUST CROSS HALF-COURT!`, 65, "#ff6b81");
@@ -544,7 +606,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 4. Ja Morant (#12): 散彈槍掃射 + 手榴彈爆炸並扣籃
   if (sid === "MORANT_GUN_GRENADE_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "MORANT_GUN_GRENADE_DUNK"; p.afterimages = [];
@@ -553,7 +614,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 5. Carmelo Anthony (#7): 黑幫小弟圍毆 + 踩踏 + 打架冒煙，最後投籃
   if (sid === "MELO_GANG_BEATDOWN") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "MELO_GANG_BEATDOWN"; p.afterimages = [];
@@ -571,7 +631,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 6. Kevin Garnett (#5): 幻化成狼人然後大叫震暈對手並扣籃
   if (sid === "KG_WEREWOLF_HOWL_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "KG_WEREWOLF_HOWL_DUNK"; p.afterimages = [];
@@ -583,7 +642,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 7. James Harden (#13): 無限後撤步退到底線投籃
   if (sid === "HARDEN_INFINITE_STEPBACK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "HARDEN_INFINITE_STEPBACK"; p.afterimages = [];
@@ -593,7 +651,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 8. Dwyane Wade (#3): 化身閃電俠在全場反覆奔跑 5 次並撞暈對手扣籃
   if (sid === "WADE_FLASH_5X_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "WADE_FLASH_5X_DUNK"; p.afterimages = [];
@@ -603,7 +660,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 9. Blake Griffin (#32): 巨型跑車開進來把對手撞飛，然後跳過跑車扣籃
   if (sid === "GRIFFIN_SPORTSCAR_DUNK") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "GRIFFIN_SPORTSCAR_DUNK"; p.afterimages = [];
@@ -620,7 +676,6 @@ function activateSkill(p) {
     return;
   }
 
-  // 10. Dillon Brooks (#24): 反派挑釁震退對手後跳投
   if (sid === "BROOKS_VILLAIN_JUMPER") {
     if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "BROOKS_VILLAIN_JUMPER"; p.afterimages = [];
@@ -1066,7 +1121,6 @@ function drawPlayer(p, holding) {
     return;
   }
 
-  // 技能發動中：細緻外環光圈與放射光芒
   if (p.skillSeq || p.dunkAnim || p.postDrive || p.skillTimer > 0) {
     const auraR = totalH * 0.58 + Math.sin(performance.now() * 0.025) * 6;
     const auraColor = isCyborg ? "#00f5ff" : (isWerewolf ? "#22c55e" : "#fbbf24");
@@ -1089,7 +1143,6 @@ function drawPlayer(p, holding) {
     }
   }
 
-  // 倫納德冷血機器人專屬藍色閃電特效（周身狂暴電弧）
   if (isCyborg) {
     for (let b = 0; b < 5; b++) {
       const a1 = Math.random() * Math.PI * 2;
@@ -1220,7 +1273,6 @@ function drawPlayer(p, holding) {
   ctx.moveTo(shCx + drawW / 2 - 3, shY + 6); ctx.lineTo(shCx + drawW / 2 - 3, shY + torsoH - 4);
   ctx.stroke();
 
-  // 機器人胸口藍色反應爐核心
   if (isCyborg) {
     ctx.fillStyle = "#00f5ff";
     ctx.beginPath(); ctx.arc(shCx, shY + torsoH * 0.32, 6, 0, Math.PI * 2); ctx.fill();
@@ -1243,17 +1295,14 @@ function drawPlayer(p, holding) {
   ctx.beginPath(); ctx.arc(shCx, headY, headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
   if (isCyborg) {
-    // 倫納德冷血機器人頭部：機械天線 + 冰藍發光機械護目鏡 + 鋼鐵下顎線
     drawLimb(shCx, headY - headR, shCx, headY - headR - 11, "#00f5ff", 3);
     ctx.fillStyle = "#00f5ff";
     ctx.beginPath(); ctx.arc(shCx, headY - headR - 12, 3.5, 0, Math.PI * 2); ctx.fill();
 
-    // 機械護目鏡
     drawRoundedRect(shCx - headR * 0.3, headY - 5, facing * (headR * 1.15), 8, 3);
     ctx.fillStyle = "#00f5ff"; ctx.fill();
     ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 1.5; ctx.stroke();
 
-    // 機械耳罩
     ctx.fillStyle = "#475569";
     ctx.beginPath(); ctx.arc(shCx - facing * (headR * 0.45), headY, 5, 0, Math.PI * 2); ctx.fill();
   } else if (isWerewolf) {
@@ -1890,7 +1939,6 @@ function stepPlay() {
       p.x = da.startX + (da.targetX - da.startX) * da.progress;
       p.footY = (da.startY + (da.targetY - da.startY) * da.progress) - Math.sin(da.progress * Math.PI) * da.arcH;
 
-      // 扣籃技能（除了 Kawhi 冷血機器人 100% 必進外）20% 機率被防守住
       if (da.frame === 1 && !["NORMAL", "KAWHI_CYBORG_DUNK"].includes(da.style) && rollSkillDefended(p, def, da.style)) {
         deflectSkillBall(p, def);
         continue;
@@ -2140,46 +2188,43 @@ function stepPlay() {
   }
 }
 
-window.addEventListener("keydown", (e) => {
-  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
-    e.preventDefault();
-  }
-  keysDown.add(e.code);
+function triggerPress(code) {
   const now = performance.now();
+  keysDown.add(code);
 
   if (gameState === "SELECT") {
-    if (e.code === "KeyA") { p1Idx = (p1Idx - 1 + ROSTER.length) % ROSTER.length; p1Ready = false; }
-    else if (e.code === "KeyD") { p1Idx = (p1Idx + 1) % ROSTER.length; p1Ready = false; }
-    else if (e.code === "KeyS" || e.code === "KeyW") { p1Ready = !p1Ready; }
+    if (code === "KeyA") { p1Idx = (p1Idx - 1 + ROSTER.length) % ROSTER.length; p1Ready = false; }
+    else if (code === "KeyD") { p1Idx = (p1Idx + 1) % ROSTER.length; p1Ready = false; }
+    else if (code === "KeyS" || code === "KeyW") { p1Ready = !p1Ready; }
 
-    if (e.code === "ArrowLeft") { p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length; p2Ready = false; }
-    else if (e.code === "ArrowRight") { p2Idx = (p2Idx + 1) % ROSTER.length; p2Ready = false; }
-    else if (e.code === "ArrowDown" || e.code === "ArrowUp") { p2Ready = !p2Ready; }
+    if (code === "ArrowLeft") { p2Idx = (p2Idx - 1 + ROSTER.length) % ROSTER.length; p2Ready = false; }
+    else if (code === "ArrowRight") { p2Idx = (p2Idx + 1) % ROSTER.length; p2Ready = false; }
+    else if (code === "ArrowDown" || code === "ArrowUp") { p2Ready = !p2Ready; }
 
-    if ((p1Ready && (p2Ready || vsBot)) || e.code === "Enter") {
+    if ((p1Ready && (p2Ready || vsBot)) || code === "Enter") {
       startMatch();
     }
     return;
   }
 
-  if (gameState === "GAMEOVER" && e.code === "KeyR") { startMatch(); return; }
+  if (gameState === "GAMEOVER" && code === "KeyR") { startMatch(); return; }
 
   if (gameState === "PLAY" && players.length === 2) {
-    if (e.code === "KeyA") handleTap(players[0], -1, now);
-    else if (e.code === "KeyD") handleTap(players[0], 1, now);
-    else if (e.code === "ArrowLeft") handleTap(players[1], -1, now);
-    else if (e.code === "ArrowRight") handleTap(players[1], 1, now);
-    else if (e.code === "KeyQ") activateSkill(players[0]);
-    else if (e.code === "Slash") activateSkill(players[1]);
-    else if (e.code === "KeyE") trySteal(players[0]);
-    else if (e.code === "Period" || e.code === "ShiftRight") trySteal(players[1]);
-    else if (e.code === "KeyS" && !players[0].skillSeq && players[0].knockedDownTimer <= 0 && !players[0].postDrive) {
+    if (code === "KeyA") handleTap(players[0], -1, now);
+    else if (code === "KeyD") handleTap(players[0], 1, now);
+    else if (code === "ArrowLeft") handleTap(players[1], -1, now);
+    else if (code === "ArrowRight") handleTap(players[1], 1, now);
+    else if (code === "KeyQ") activateSkill(players[0]);
+    else if (code === "Slash") activateSkill(players[1]);
+    else if (code === "KeyE") trySteal(players[0]);
+    else if (code === "Period" || code === "ShiftRight") trySteal(players[1]);
+    else if (code === "KeyS" && !players[0].skillSeq && players[0].knockedDownTimer <= 0 && !players[0].postDrive) {
       if (ball.owner === 0) {
         const hoop = players[0].targetHoop;
         if (players[0].footY < FLOOR_Y - 10 && Math.hypot(players[0].x - hoop.rimX, (players[0].footY - players[0].h) - hoop.rimY) < players[0].dunkDist) triggerOffense(players[0]);
         else { players[0].charging = true; players[0].sprinting = false; players[0].gatherSteps = Math.abs(players[0].vx) > 0.5 ? 16 : 0; players[0].gatherVx = players[0].vx * 0.72; }
       } else { players[0].guarding = true; players[0].sprinting = false; }
-    } else if (e.code === "ArrowDown" && !players[1].skillSeq && players[1].knockedDownTimer <= 0 && !players[1].postDrive) {
+    } else if (code === "ArrowDown" && !players[1].skillSeq && players[1].knockedDownTimer <= 0 && !players[1].postDrive) {
       if (ball.owner === 1) {
         const hoop = players[1].targetHoop;
         if (players[1].footY < FLOOR_Y - 10 && Math.hypot(players[1].x - hoop.rimX, (players[1].footY - players[1].h) - hoop.rimY) < players[1].dunkDist) triggerOffense(players[1]);
@@ -2187,14 +2232,89 @@ window.addEventListener("keydown", (e) => {
       } else { players[1].guarding = true; players[1].sprinting = false; }
     }
   }
+}
+
+function triggerRelease(code) {
+  keysDown.delete(code);
+  if (gameState === "PLAY" && players.length === 2) {
+    if (code === "KeyS") { players[0].guarding = false; if (players[0].charging) triggerOffense(players[0]); }
+    if (code === "ArrowDown") { players[1].guarding = false; if (players[1].charging) triggerOffense(players[1]); }
+  }
+}
+
+window.addEventListener("keydown", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    e.preventDefault();
+  }
+  triggerPress(e.code);
 });
 
 window.addEventListener("keyup", (e) => {
-  keysDown.delete(e.code);
-  if (gameState === "PLAY" && players.length === 2) {
-    if (e.code === "KeyS") { players[0].guarding = false; if (players[0].charging) triggerOffense(players[0]); }
-    if (e.code === "ArrowDown") { players[1].guarding = false; if (players[1].charging) triggerOffense(players[1]); }
+  triggerRelease(e.code);
+});
+
+// 綁定手機觸控按鍵
+function bindTouchButton(el, code, isMomentary = false) {
+  const onDown = (e) => {
+    e.preventDefault();
+    el.classList.add("pressed");
+    if (gameState === "SELECT" && (code === "KeyE" || code === "KeyQ")) {
+      // 選角畫面按 STEAL 切下一個角色，按 SKILL 直接準備/開賽
+      if (code === "KeyE") triggerPress("KeyD");
+      else triggerPress("KeyS");
+      return;
+    }
+    if (gameState === "GAMEOVER") {
+      startMatch();
+      return;
+    }
+    triggerPress(code);
+    if (isMomentary) {
+      setTimeout(() => {
+        el.classList.remove("pressed");
+        triggerRelease(code);
+      }, 120);
+    }
+  };
+  const onUp = (e) => {
+    e.preventDefault();
+    el.classList.remove("pressed");
+    if (!isMomentary) triggerRelease(code);
+  };
+  el.addEventListener("pointerdown", onDown, { passive: false });
+  el.addEventListener("pointerup", onUp, { passive: false });
+  el.addEventListener("pointercancel", onUp, { passive: false });
+  el.addEventListener("pointerleave", onUp, { passive: false });
+}
+
+bindTouchButton(document.getElementById("tLeft"), "KeyA", false);
+bindTouchButton(document.getElementById("tRight"), "KeyD", false);
+bindTouchButton(document.getElementById("tJump"), "KeyW", false);
+bindTouchButton(document.getElementById("tShoot"), "KeyS", false);
+bindTouchButton(document.getElementById("tSteal"), "KeyE", true);
+bindTouchButton(document.getElementById("tSkill"), "KeyQ", true);
+
+// 選角畫面直接點擊左右卡片切換 1P 角色
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.focus();
+  if (gameState !== "SELECT") return;
+  const rect = canvas.getBoundingClientRect();
+  const scaleX = WIDTH / rect.width;
+  const clickX = (e.clientX - rect.left) * scaleX;
+  if (clickX < WIDTH / 2) {
+    p1Idx = (p1Idx + 1) % ROSTER.length;
+    p1Ready = false;
+  } else {
+    p2Idx = (p2Idx + 1) % ROSTER.length;
+    p2Ready = false;
   }
+});
+
+document.getElementById("btnTouchToggle").addEventListener("click", (e) => {
+  e.target.blur();
+  const pad = document.getElementById("touchPad");
+  const isAct = pad.classList.toggle("active");
+  e.target.textContent = isAct ? "Touch Pad: ON" : "Touch Pad: OFF";
 });
 
 document.getElementById("btnRestart").addEventListener("click", (e) => {
@@ -2212,8 +2332,6 @@ document.getElementById("btnMode").addEventListener("click", (e) => {
   vsBot = !vsBot;
   e.target.textContent = vsBot ? "Mode: 1P vs BOT" : "Mode: 2P Local";
 });
-
-canvas.addEventListener("click", () => canvas.focus());
 
 function loop() {
   try {
