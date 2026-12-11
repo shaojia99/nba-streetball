@@ -133,7 +133,7 @@
 </head>
 <body>
   <div class="topbar">
-    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Active Defense &amp; Poster Dunk Edition</div>
+    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Reaper KD, Heli Kobe &amp; Aggressive AI</div>
     <div>
       <button class="btn secondary" id="btnTouchToggle">Touch Pad: ON</button>
       <button class="btn secondary" id="btnMode">Mode: 2P Local</button>
@@ -199,12 +199,12 @@ const ROSTER = [
   { name: "LeBron James", era: "ACTIVE", pos: "SF", number: "23", jersey: "#6a1b9a", trim: "#fdb927", skin: "#8d5524", h: 116, w: 36, arm: 38, speed: 5.6, jump: 12.8, shoot: 84, inside: 98, def: 89, dunkDist: 235, skillId: "TOMAHAWK", skillName: "THUNDER TOMAHAWK" },
   { name: "Stephen Curry", era: "ACTIVE", pos: "PG", number: "30", jersey: "#006bb6", trim: "#ffc72c", skin: "#d2a179", h: 96, w: 25, arm: 29, speed: 6.6, jump: 11.2, shoot: 99, inside: 62, def: 76, dunkDist: 110, skillId: "LOGO_3PT", skillName: "METEOR LOGO 3PT RAIN" },
   { name: "V. Wembanyama", era: "ACTIVE", pos: "C", number: "1", jersey: "#e1e6eb", trim: "#191919", skin: "#a06941", h: 140, w: 27, arm: 54, speed: 4.0, jump: 13.2, shoot: 82, inside: 95, def: 99, dunkDist: 235, skillId: "ALIEN_SNATCH", skillName: "ALIEN TITAN DOMAIN" },
-  { name: "Kevin Durant", era: "ACTIVE", pos: "PF", number: "35", jersey: "#1c1c20", trim: "#ff5555", skin: "#87522a", h: 122, w: 28, arm: 44, speed: 4.7, jump: 12.0, shoot: 97, inside: 82, def: 86, dunkDist: 185, skillId: "ONE_LEG_FADE", skillName: "75° MATRIX FADEAWAY" },
+  { name: "Kevin Durant", era: "ACTIVE", pos: "PF", number: "35", jersey: "#1c1c20", trim: "#ff5555", skin: "#87522a", h: 122, w: 28, arm: 44, speed: 4.7, jump: 12.0, shoot: 97, inside: 82, def: 86, dunkDist: 185, skillId: "KD_REAPER_SCYTHE", skillName: "SLIM REAPER SCYTHE FADE" },
   { name: "Luka Doncic", era: "ACTIVE", pos: "PG", number: "77", jersey: "#00b4d8", trim: "#0f2d5f", skin: "#ebbe9b", h: 112, w: 36, arm: 35, speed: 5.5, jump: 11.2, shoot: 94, inside: 85, def: 75, dunkDist: 150, skillId: "STEPBACK_3", skillName: "WARP STEPBACK 3PT" },
 
   // --- 11~20: 退役傳奇 10 大球星 ---
   { name: "Michael Jordan", era: "LEGEND", pos: "SG", number: "23", jersey: "#ce1141", trim: "#0f0f0f", skin: "#87522c", h: 108, w: 31, arm: 38, speed: 6.8, jump: 14.2, shoot: 95, inside: 94, def: 96, dunkDist: 265, skillId: "SPREAD_LEGS_DUNK", skillName: "SPREAD-LEGS AIR DUNK" },
-  { name: "Kobe Bryant", era: "LEGEND", pos: "SG", number: "24", jersey: "#fdb927", trim: "#552583", skin: "#945c32", h: 108, w: 30, arm: 36, speed: 6.5, jump: 13.4, shoot: 96, inside: 90, def: 94, dunkDist: 225, skillId: "BETWEEN_LEGS_DUNK", skillName: "BETWEEN-THE-LEGS SLAM" },
+  { name: "Kobe Bryant", era: "LEGEND", pos: "SG", number: "24", jersey: "#fdb927", trim: "#552583", skin: "#945c32", h: 108, w: 30, arm: 36, speed: 6.5, jump: 13.4, shoot: 96, inside: 90, def: 94, dunkDist: 225, skillId: "KOBE_HELI_DUNK", skillName: "HELI CRASH & BETWEEN-LEGS" },
   { name: "Shaq O'Neal", era: "LEGEND", pos: "C", number: "34", jersey: "#0077c0", trim: "#f5f5f5", skin: "#764422", h: 132, w: 52, arm: 48, speed: 3.5, jump: 11.4, shoot: 1, inside: 99, def: 95, dunkDist: 220, skillId: "POST_BULLDOZE_DUNK", skillName: "LOW-POST BULLDOZE DUNK" },
   { name: "H. Olajuwon", era: "LEGEND", pos: "C", number: "34", jersey: "#ba0c2f", trim: "#ffc72c", skin: "#734120", h: 126, w: 36, arm: 46, speed: 4.4, jump: 12.2, shoot: 86, inside: 99, def: 98, dunkDist: 210, skillId: "DREAM_SHAKE_DUNK", skillName: "MEGA 10-STEP DREAM SHAKE" },
   { name: "Allen Iverson", era: "LEGEND", pos: "PG", number: "3", jersey: "#141418", trim: "#d7a541", skin: "#925a30", h: 92, w: 23, arm: 28, speed: 7.4, jump: 12.6, shoot: 91, inside: 76, def: 86, dunkDist: 165, skillId: "ANKLE_SLIDE_SHOT", skillName: "HYPER ANKLE BREAKER SLIDE" },
@@ -232,7 +232,7 @@ const leftHoop = { rimX: 120, rimY: 225, rimR: 25, threeX: 120 + 310, ftX: 265, 
 
 let vsBot = false;
 let gameState = "SELECT";
-let p1Idx = 21, p2Idx = 24;
+let p1Idx = 11, p2Idx = 8; // 預設 1P Kobe (#24) vs 2P KD (#35) 方便直接測試
 let p1Ready = false, p2Ready = false;
 let players = [];
 let ball = {};
@@ -246,6 +246,7 @@ let brawlSmokeParticles = [];
 let sparkParticles = [];
 let gangMembers = [];
 let sportsCar = null;
+let helicopter = null;
 let shotClock = 24.0;
 let winnerText = "";
 let banner = { text: "", timer: 0, color: "#f1c40f" };
@@ -325,7 +326,6 @@ function spawnSparks(x, y, color = "#ffd700", count = 10) {
   }
 }
 
-// 技能 20% 被防守前提：對手必須做出防守動作（按住防守、跳起或抄球/蓋帽）且未倒地
 function rollSkillDefended(attacker, defender, skillType) {
   if (skillType === "KAWHI_CYBORG_DUNK") return false;
   if (!defender || defender.knockedDownTimer > 0) return false;
@@ -361,6 +361,7 @@ function deflectSkillBall(attacker, defender) {
   attacker.afterimages = [];
   gangMembers = [];
   sportsCar = null;
+  helicopter = null;
   grenadeObj = null;
 }
 
@@ -406,6 +407,7 @@ function resetBall() {
   sparkParticles = [];
   gangMembers = [];
   sportsCar = null;
+  helicopter = null;
   ball = {
     x: WIDTH / 2, y: 110, prevY: 110, vx: 0, vy: 0, r: 16,
     owner: null, lastShooter: null, pickupCd: 0, isLiveRebound: false,
@@ -565,7 +567,7 @@ function releaseSkillShot(p, skillType) {
   ball.scored = false;
   ball.guaranteedMake = true;
   ball.bankShot = skillType === "FUNDAMENTAL_BANK";
-  ball.effectTheme = skillType === "DIRK_FLAMINGO" ? "AURORA_ICE" : "FLAME";
+  ball.effectTheme = skillType === "DIRK_FLAMINGO" ? "AURORA_ICE" : (skillType === "KD_REAPER_SCYTHE" ? "REAPER" : "FLAME");
   ball.targetHoop = hoop;
   ball.shotIs3pt = skillType !== "REF_FOUL" && (dxRim > 310 || skillType === "HARDEN_INFINITE_STEPBACK");
 
@@ -593,6 +595,40 @@ function activateSkill(p) {
   const hoop = p.targetHoop;
   const shootDir = hoop.rimX > p.x ? 1 : -1;
   const frontcourt = isFrontcourt(p);
+
+  // Kobe Bryant (#24): 召喚直升機撞向對手並爆炸，最後胯下灌籃
+  if (sid === "KOBE_HELI_DUNK") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "KOBE_HELI_DUNK"; p.afterimages = [];
+    const startX = shootDir === 1 ? -110 : WIDTH + 110;
+    const startY = 85;
+    const targetX = def ? def.x : (WIDTH / 2);
+    const targetY = FLOOR_Y - 36;
+    const frames = 28;
+    helicopter = {
+      x: startX, y: startY,
+      vx: (targetX - startX) / frames,
+      vy: (targetY - startY) / frames,
+      dir: shootDir,
+      victimIdx: def ? def.idx : (1 - p.idx)
+    };
+    showBanner("KOBE HELICOPTER CRASH -> BETWEEN-THE-LEGS SLAM!", 125, "#fdb927");
+    p.skillSeq = { type: "KOBE_HELI_DUNK", stage: "HELI_CRASH", frame: 0, crashed: false, waitAfterCrash: 18, shootDir, stageProg: 0 };
+    return;
+  }
+
+  // Kevin Durant (#35): 化身為死神用鐮刀攻擊對手，最後後仰跳投
+  if (sid === "KD_REAPER_SCYTHE") {
+    if (ball.owner !== p.idx) return showBanner(`#${p.number} MUST HOLD THE BALL!`, 55, "#ff6b81");
+    p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.facing = shootDir; p.specialPose = "KD_REAPER_SCYTHE"; p.afterimages = [];
+    if (def) {
+      p.x = Math.max(65, Math.min(WIDTH - 65, def.x - shootDir * 58));
+    }
+    spawnSparks(p.x, p.footY - p.h * 0.6, "#a855f7", 16);
+    showBanner("SLIM REAPER KD SCYTHE SLASH -> FADEAWAY JUMPER!", 125, "#c084fc");
+    p.skillSeq = { type: "KD_REAPER_SCYTHE", stage: "REAPER_SLASH", frame: 0, slashFrames: 34, slashed: false, jumpFrames: 36, releaseFrame: 16, released: false, shootDir, jumpVy: -11.5, stageProg: 0 };
+    return;
+  }
 
   if (sid === "DRAYMOND_CHOKE_STOMP") {
     p.energy = 0; p.charging = false; p.gatherSteps = 0; p.sprinting = false; p.afterimages = [];
@@ -818,7 +854,6 @@ function triggerOffense(p) {
   const isAir = p.footY < FLOOR_Y - 10;
 
   if (isAir && distRim < p.dunkDist) {
-    // 灌籃 20% 機率強制隔扣（前提：對手在前方且未倒地）
     const defInFront = def && def.knockedDownTimer <= 0 && hasDefenderInFront(p, def, 180);
     if (defInFront && Math.random() < 0.20) {
       showBanner(`POSTER DUNK! #${p.number} 強制隔扣!`, 90, "#ff4757");
@@ -939,54 +974,135 @@ function endGame(winner) {
   gameState = "GAMEOVER";
 }
 
+// 強化電腦 AI 積極性：主動切入灌籃、果斷放招、積極衝搶籃板與主動舉手防守/蓋火鍋
 function updateBot(bot) {
   if (!vsBot || !bot || gameState !== "PLAY" || bot.knockedDownTimer > 0 || bot.skillSeq || bot.dunkAnim || bot.postDrive) return;
   if (botCooldown > 0) { botCooldown--; return; }
+
   const hoop = bot.targetHoop;
+  const opp = players[0];
   const dx = hoop.rimX - bot.x;
   const dir = dx > 0 ? 1 : -1;
 
-  keysDown.delete("ArrowLeft"); keysDown.delete("ArrowRight"); keysDown.delete("ArrowUp");
+  keysDown.delete("ArrowLeft");
+  keysDown.delete("ArrowRight");
+  keysDown.delete("ArrowUp");
+  bot.guarding = false;
 
+  // 1. 持球進攻
   if (ball.owner === bot.idx) {
     if (bot.mustClear) {
       keysDown.add("ArrowRight");
+      if (bot.stamina > 25) { bot.sprinting = true; bot.sprintDir = 1; }
       return;
     }
-    if (bot.energy >= 100 && Math.random() < 0.025) {
+
+    // 能量滿時積極放技能
+    if (bot.energy >= 100 && Math.random() < 0.12) {
       activateSkill(bot);
       return;
     }
-    if (Math.abs(dx) > 190) {
-      keysDown.add(dir > 0 ? "ArrowRight" : "ArrowLeft");
-    } else if (!bot.charging && Math.random() < 0.03) {
-      bot.charging = true; bot.facing = dir;
-      if (bot.footY >= FLOOR_Y) bot.vy = -bot.jump * 0.85;
-    } else if (bot.charging && bot.power > 0.62) {
+
+    const distRim = Math.abs(dx);
+    // 進入灌籃距離時積極起跳灌籃
+    if (distRim < bot.dunkDist - 20 && bot.footY >= FLOOR_Y && Math.random() < 0.14) {
+      bot.vy = -bot.jump;
+      bot.facing = dir;
+      return;
+    }
+    if (bot.footY < FLOOR_Y - 12 && distRim < bot.dunkDist) {
       triggerOffense(bot);
-      botCooldown = 35;
+      botCooldown = 18;
+      return;
+    }
+
+    // 積極往籃框推進，必要時衝刺
+    if (distRim > 175) {
+      keysDown.add(dir > 0 ? "ArrowRight" : "ArrowLeft");
+      if (bot.stamina > 35 && Math.random() < 0.25) {
+        bot.sprinting = true;
+        bot.sprintDir = dir;
+      }
+    }
+
+    // 進入射程果斷蓄力跳投
+    if (distRim <= 280 && !bot.charging && Math.random() < 0.085) {
+      bot.charging = true;
+      bot.facing = dir;
+      if (bot.footY >= FLOOR_Y) bot.vy = -bot.jump * 0.9;
+    } else if (bot.charging && bot.power >= 0.58) {
+      triggerOffense(bot);
+      botCooldown = 16;
     }
     return;
   }
 
+  // 2. 無人持球（積極衝搶籃板與起跳抓球）
   if (ball.owner === null) {
-    if (Math.abs(ball.x - bot.x) > 25) {
-      keysDown.add(ball.x > bot.x ? "ArrowRight" : "ArrowLeft");
+    if (Math.abs(ball.x - bot.x) > 18) {
+      const bDir = ball.x > bot.x ? 1 : -1;
+      keysDown.add(bDir > 0 ? "ArrowRight" : "ArrowLeft");
+      if (bot.stamina > 20) { bot.sprinting = true; bot.sprintDir = bDir; }
     }
-    if (Math.abs(ball.x - bot.x) < 75 && ball.y < FLOOR_Y - 60 && ball.vy > -2 && bot.footY >= FLOOR_Y && Math.random() < 0.18) {
+    if (Math.abs(ball.x - bot.x) < 82 && ball.y < FLOOR_Y - 45 && bot.footY >= FLOOR_Y && Math.random() < 0.35) {
       bot.vy = -bot.jump;
     }
     return;
   }
 
-  const targetX = players[0] ? players[0].x : ball.x;
-  if (Math.abs(targetX - bot.x) > 70 && Math.random() < 0.65) {
-    keysDown.add(targetX > bot.x ? "ArrowRight" : "ArrowLeft");
+  // 3. 防守 1P：緊貼站位、主動舉手防守、適時起跳蓋火鍋與抄球
+  if (opp) {
+    const defDist = opp.x - bot.x;
+    const absDist = Math.abs(defDist);
+    bot.facing = defDist >= 0 ? 1 : -1;
+
+    if (absDist > 42) {
+      const chaseDir = defDist > 0 ? 1 : -1;
+      keysDown.add(chaseDir > 0 ? "ArrowRight" : "ArrowLeft");
+      if (absDist > 120 && bot.stamina > 30) { bot.sprinting = true; bot.sprintDir = chaseDir; }
+    } else {
+      // 貼身主動舉手防守（觸發干擾與 20% 技能防守資格）
+      bot.guarding = true;
+    }
+
+    // 看到 1P 蓄力投籃、跳起或發動技能時，主動起跳封阻
+    if (absDist < 95 && (opp.charging || opp.footY < FLOOR_Y - 15 || opp.skillSeq) && bot.footY >= FLOOR_Y && Math.random() < 0.22) {
+      bot.vy = -bot.jump;
+      bot.guarding = true;
+    }
+
+    // 適度抄球（積極但不至於無解黏人）
+    if (absDist < 68 && Math.random() < 0.025) {
+      trySteal(bot);
+      botCooldown = 28;
+    }
   }
-  if (ball.owner === 0 && players[0] && Math.abs(players[0].x - bot.x) < 62 && Math.random() < 0.006) {
-    trySteal(bot);
-    botCooldown = 55;
-  }
+}
+
+function drawHelicopter() {
+  if (!helicopter) return;
+  const hx = helicopter.x, hy = helicopter.y, dir = helicopter.dir;
+  const rotorW = 58 + Math.sin(performance.now() * 0.08) * 32;
+  ctx.save();
+  // 尾翼與尾槳
+  drawLimb(hx - dir * 32, hy - 4, hx - dir * 78, hy - 10, "#475569", 7);
+  ctx.strokeStyle = "#e2e8f0"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(hx - dir * 80, hy - 10, 9, 0, Math.PI * 2); ctx.stroke();
+  // 起落架滑橇
+  drawLimb(hx - 24, hy + 20, hx + 28, hy + 20, "#cbd5e1", 4);
+  drawLimb(hx - 14, hy + 12, hx - 14, hy + 20, "#cbd5e1", 3);
+  drawLimb(hx + 16, hy + 12, hx + 16, hy + 20, "#cbd5e1", 3);
+  // 機身（湖人紫金塗裝）
+  drawRoundedRect(hx - 36, hy - 16, 72, 30, 14);
+  ctx.fillStyle = "#552583"; ctx.fill();
+  ctx.strokeStyle = "#fdb927"; ctx.lineWidth = 3; ctx.stroke();
+  // 駕駛艙玻璃
+  drawRoundedRect(hx + (dir === 1 ? 4 : -30), hy - 12, 26, 14, 6);
+  ctx.fillStyle = "#38bdf8"; ctx.fill();
+  // 頂部主旋翼
+  drawLimb(hx, hy - 16, hx, hy - 26, "#cbd5e1", 4);
+  drawLimb(hx - rotorW, hy - 26, hx + rotorW, hy - 26, "#f8fafc", 4);
+  ctx.restore();
 }
 
 function drawSportsCar() {
@@ -1106,6 +1222,7 @@ function drawPlayer(p, holding) {
   const isGorilla = p.dunkAnim && p.dunkAnim.style === "EWING_GORILLA_SLAM";
   const isCyborg = p.dunkAnim && p.dunkAnim.style === "KAWHI_CYBORG_DUNK";
   const isPoster = p.dunkAnim && p.dunkAnim.style === "POSTER_DUNK";
+  const isReaper = p.specialPose === "KD_REAPER_SCYTHE";
   const isWerewolf = (p.skillSeq && p.skillSeq.type === "KG_WEREWOLF_HOWL_DUNK") || (p.dunkAnim && p.dunkAnim.style === "KG_WEREWOLF_HOWL_DUNK");
   const isFlash = (p.skillSeq && p.skillSeq.type === "WADE_FLASH_5X_DUNK") || (p.dunkAnim && p.dunkAnim.style === "WADE_FLASH_5X_DUNK");
   const isDreamShake = p.skillSeq && p.skillSeq.type === "DREAM_SHAKE_DUNK";
@@ -1115,6 +1232,7 @@ function drawPlayer(p, holding) {
   if (isGorilla) scale = 1.68;
   else if (isWerewolf) scale = 1.52;
   else if (isCyborg) scale = 1.35;
+  else if (isReaper) scale = 1.24;
   else if (isPoster) scale = 1.18;
   else if (p.dunkAnim && p.dunkAnim.style === "EURO_STEP") scale = 1.65;
   else if (p.postDrive && p.skillId === "POST_BULLDOZE_DUNK") scale = 1.25;
@@ -1129,6 +1247,7 @@ function drawPlayer(p, holding) {
   else if (isWerewolf) { skin = "#64748b"; jersey = "#334155"; trim = "#22c55e"; }
   else if (isFlash) { skin = "#dc2626"; jersey = "#b91c1c"; trim = "#facc15"; }
   else if (isCyborg) { skin = "#94a3b8"; jersey = "#334155"; trim = "#00f5ff"; }
+  else if (isReaper) { skin = "#0f172a"; jersey = "#111827"; trim = "#a855f7"; }
 
   const thick = Math.max(6, Math.floor(torsoW / (isGorilla || isWerewolf ? 4.2 : 5)));
 
@@ -1164,7 +1283,7 @@ function drawPlayer(p, holding) {
 
   if (p.skillSeq || p.dunkAnim || p.postDrive || p.skillTimer > 0) {
     const auraR = totalH * 0.58 + Math.sin(performance.now() * 0.025) * 6;
-    const auraColor = isCyborg ? "#00f5ff" : (isPoster ? "#ff4757" : (isWerewolf ? "#22c55e" : "#fbbf24"));
+    const auraColor = isCyborg ? "#00f5ff" : (isReaper ? "#a855f7" : (isPoster ? "#ff4757" : (isWerewolf ? "#22c55e" : "#fbbf24")));
     ctx.strokeStyle = auraColor;
     ctx.lineWidth = 2.5;
     ctx.beginPath(); ctx.arc(cx, footY - totalH * 0.5, auraR, 0, Math.PI * 2); ctx.stroke();
@@ -1204,8 +1323,8 @@ function drawPlayer(p, holding) {
 
   for (let i = 0; i < p.afterimages.length; i++) {
     const [ax, ay] = p.afterimages[i];
-    ctx.strokeStyle = isCyborg ? "#00f5ff" : (isPoster ? "#ff4757" : (isFlash ? "#facc15" : (p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (isDreamShake || isAiAnkle ? "#ffd700" : (isGorilla ? "#f59e0b" : (isWerewolf ? "#22c55e" : (p.sprinting ? "#3498db" : "#ffb400")))))));
-    ctx.lineWidth = isCyborg || isPoster || isFlash || isDreamShake || isAiAnkle || isGorilla || isWerewolf ? 3 : 2;
+    ctx.strokeStyle = isCyborg ? "#00f5ff" : (isReaper ? "#a855f7" : (isPoster ? "#ff4757" : (isFlash ? "#facc15" : (p.specialPose === "DIRK_FLAMINGO" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (isDreamShake || isAiAnkle ? "#ffd700" : (isGorilla ? "#f59e0b" : (isWerewolf ? "#22c55e" : (p.sprinting ? "#3498db" : "#ffb400"))))))));
+    ctx.lineWidth = isCyborg || isReaper || isPoster || isFlash || isDreamShake || isAiAnkle || isGorilla || isWerewolf ? 3 : 2;
     ctx.beginPath(); ctx.arc(ax, ay - totalH * 0.5, torsoW * (0.38 + i * 0.08), 0, Math.PI * 2); ctx.stroke();
   }
 
@@ -1254,6 +1373,7 @@ function drawPlayer(p, holding) {
   else if (p.dunkAnim) leanX = facing * Math.sin(p.dunkAnim.progress * Math.PI) * 16;
   else if (p.name === "Shai G-A" && (p.charging || p.sgaShotPoseTimer > 0)) leanX = facing * 13;
   else if (p.specialPose === "DIRK_FLAMINGO") leanX = -facing * 38;
+  else if (isReaper && p.skillSeq && p.skillSeq.stage === "JUMP") leanX = -facing * 32;
   else if (["ANKLE_SLIDE_SHOT", "MAGIC_BLOOD_POISON_DUNK", "HARDEN_INFINITE_STEPBACK"].includes(p.specialPose)) leanX = -facing * 24;
   else if (p.specialPose === "SKY_HOOK") leanX = -facing * 15;
   else if ((p.sprinting || isFlash) && Math.abs(p.vx) > 0.1) leanX = facing * 12;
@@ -1304,6 +1424,19 @@ function drawPlayer(p, holding) {
   ctx.fillStyle = jersey; ctx.strokeStyle = trim; ctx.lineWidth = 2.5;
   ctx.fill(); ctx.stroke();
 
+  // 死神黑袍飄動下擺
+  if (isReaper) {
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.beginPath();
+    ctx.moveTo(shCx - drawW * 0.7, shY);
+    ctx.lineTo(shCx + drawW * 0.7, shY);
+    ctx.lineTo(cx + drawW * 0.95, footY - 8);
+    ctx.lineTo(cx - drawW * 0.95, footY - 8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 2; ctx.stroke();
+  }
+
   ctx.strokeStyle = trim; ctx.lineWidth = 2.5;
   ctx.beginPath();
   ctx.arc(shCx, shY, Math.max(4, drawW * 0.24), 0, Math.PI);
@@ -1335,7 +1468,20 @@ function drawPlayer(p, holding) {
   ctx.fillStyle = skin; ctx.strokeStyle = "#141414"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(shCx, headY, headR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
-  if (isCyborg) {
+  if (isReaper) {
+    // 死神兜帽與紫光雙眼
+    ctx.fillStyle = "#0f172a";
+    ctx.strokeStyle = "#a855f7"; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(shCx, headY - 2, headR + 4, Math.PI * 0.9, Math.PI * 2.1);
+    ctx.lineTo(shCx + facing * (headR + 3), headY + headR);
+    ctx.lineTo(shCx - facing * (headR + 5), headY + headR);
+    ctx.closePath();
+    ctx.fill(); ctx.stroke();
+
+    ctx.fillStyle = "#d8b4fe";
+    ctx.beginPath(); ctx.arc(shCx + facing * (headR * 0.42), headY - 1, 3.8, 0, Math.PI * 2); ctx.fill();
+  } else if (isCyborg) {
     drawLimb(shCx, headY - headR, shCx, headY - headR - 11, "#00f5ff", 3);
     ctx.fillStyle = "#00f5ff";
     ctx.beginPath(); ctx.arc(shCx, headY - headR - 12, 3.5, 0, Math.PI * 2); ctx.fill();
@@ -1426,6 +1572,32 @@ function drawPlayer(p, holding) {
       handPos = [shCx + facing * armLen * 0.85, headY - armLen * 0.65];
     }
     p.handBallPos = handPos;
+  } else if (isReaper && p.skillSeq && p.skillSeq.stage === "REAPER_SLASH") {
+    // 死神揮舞巨型彎月鐮刀
+    const prog = p.skillSeq.frame / p.skillSeq.slashFrames;
+    const swingAng = (-1.1 + prog * 2.5) * facing;
+    const scytheLen = 88;
+    const tipX = shCx + Math.sin(swingAng) * scytheLen;
+    const tipY = shY + 8 - Math.cos(swingAng) * scytheLen;
+    handPos = [shCx + Math.sin(swingAng) * 28, shY + 8 - Math.cos(swingAng) * 28];
+
+    // 鐮刀長柄
+    drawLimb(shCx - facing * 12, shY + 26, tipX, tipY, "#334155", 5);
+    // 發光鐮刀彎刃
+    ctx.strokeStyle = "#e879f9";
+    ctx.lineWidth = 6;
+    ctx.beginPath();
+    ctx.arc(tipX - facing * 14, tipY + 12, 26, facing === 1 ? -Math.PI * 0.7 : -Math.PI * 0.3, facing === 1 ? Math.PI * 0.15 : Math.PI * 0.85);
+    ctx.stroke();
+
+    if (prog > 0.42 && prog < 0.78) {
+      ctx.strokeStyle = "rgba(192, 132, 252, 0.75)";
+      ctx.lineWidth = 8;
+      ctx.beginPath();
+      ctx.arc(shCx + facing * 26, shY + 18, 66, facing === 1 ? -0.9 : Math.PI - 0.9, facing === 1 ? 0.9 : Math.PI + 0.9);
+      ctx.stroke();
+    }
+    p.handBallPos = [shCx, shY + 12];
   } else if (p.specialPose === "MORANT_GUN_GRENADE_DUNK" && p.skillSeq && p.skillSeq.stage === "GUN_SPRAY") {
     handPos = [shCx + facing * 28, shY + 6];
     ctx.fillStyle = "#1f2937";
@@ -1494,7 +1666,7 @@ function drawScene() {
     const fx = spot.x, fy = Math.max(30, spot.footY - spot.h * 0.55);
     ctx.fillStyle = "rgba(10, 14, 24, 0.45)";
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
-    ctx.strokeStyle = spot.dunkAnim && spot.dunkAnim.style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : "#ffd700";
+    ctx.strokeStyle = spot.dunkAnim && spot.dunkAnim.style === "KAWHI_CYBORG_DUNK" ? "#00f5ff" : (spot.specialPose === "KD_REAPER_SCYTHE" ? "#a855f7" : "#ffd700");
     ctx.lineWidth = 3;
     ctx.beginPath(); ctx.arc(fx, fy, 118, 0, Math.PI * 2); ctx.stroke();
   }
@@ -1528,6 +1700,7 @@ function drawScene() {
 
   drawReferee();
   drawSportsCar();
+  drawHelicopter();
 
   for (const p of players) {
     drawPlayer(p, ball.owner === p.idx);
@@ -1591,12 +1764,12 @@ function drawScene() {
   if (ball.owner === null && (ball.guaranteedMake || ball.selfAlleyOopOwner !== null)) {
     for (let i = 0; i < ball.trail.length; i++) {
       const [tx, ty] = ball.trail[i];
-      ctx.fillStyle = ball.effectTheme === "AURORA_ICE" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (i % 2 === 0 ? "#ff4757" : "#ffd700");
+      ctx.fillStyle = ball.effectTheme === "AURORA_ICE" ? (i % 2 === 0 ? "#00f5ff" : "#be6eff") : (ball.effectTheme === "REAPER" ? (i % 2 === 0 ? "#a855f7" : "#ec4899") : (i % 2 === 0 ? "#ff4757" : "#ffd700"));
       ctx.beginPath(); ctx.arc(tx, ty, ball.r * ((i + 1) / 14) * 1.2, 0, Math.PI * 2); ctx.fill();
     }
   }
 
-  ctx.fillStyle = ball.effectTheme === "AURORA_ICE" ? "#00f5ff" : (ball.shotIs3pt ? "#ff4757" : "#e67e22");
+  ctx.fillStyle = ball.effectTheme === "AURORA_ICE" ? "#00f5ff" : (ball.effectTheme === "REAPER" ? "#a855f7" : (ball.shotIs3pt ? "#ff4757" : "#e67e22"));
   ctx.strokeStyle = "#1e1e1e"; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
@@ -1687,7 +1860,6 @@ function stepPlay() {
     if (bp.life <= 0) bloodParticles.splice(i, 1);
   }
 
-  // 莫蘭特子彈：碰到對手才會造成暈眩與擊退
   for (let i = bulletParticles.length - 1; i >= 0; i--) {
     const b = bulletParticles[i];
     b.x += b.vx;
@@ -1718,6 +1890,25 @@ function stepPlay() {
     const ex = explosionEffects[i];
     ex.r += 5.2; ex.life -= 1;
     if (ex.life <= 0) explosionEffects.splice(i, 1);
+  }
+
+  // Kobe 直升機俯衝撞擊與爆炸
+  if (helicopter) {
+    helicopter.x += helicopter.vx;
+    helicopter.y += helicopter.vy;
+    const victim = players[helicopter.victimIdx];
+    const hitVictim = victim && Math.hypot(helicopter.x - victim.x, helicopter.y - (victim.footY - victim.h * 0.5)) < 68;
+    if (hitVictim || helicopter.y >= FLOOR_Y - 26) {
+      spawnExplosion(helicopter.x, Math.min(FLOOR_Y - 24, helicopter.y));
+      spawnBrawlSmoke(helicopter.x, FLOOR_Y - 14);
+      if (victim) {
+        victim.knockedDownTimer = 120;
+        victim.poisoned = false;
+        victim.slideVx = helicopter.dir * 16;
+      }
+      screenShake = 28;
+      helicopter = null;
+    }
   }
 
   if (grenadeObj) {
@@ -1833,7 +2024,34 @@ function stepPlay() {
         if (p.afterimages.length > 12) p.afterimages.shift();
       }
 
-      if (seq.stage === "CHOKE_STOMP") {
+      // Kobe 直升機撞擊爆炸後接胯下灌籃
+      if (seq.stage === "HELI_CRASH") {
+        if (!helicopter) {
+          if (!seq.crashed) { seq.crashed = true; seq.frame = 0; }
+          if (seq.frame >= seq.waitAfterCrash) {
+            if (rollSkillDefended(p, def, seq.type)) { deflectSkillBall(p, def); continue; }
+            p.skillSeq = null; p.specialPose = null; p.afterimages = [];
+            startSmoothDunk(p, "BETWEEN_LEGS_DUNK");
+          }
+        }
+      }
+      // KD 死神鐮刀斬擊後接後仰跳投
+      else if (seq.stage === "REAPER_SLASH") {
+        if (def && seq.frame >= 18 && !seq.slashed) {
+          seq.slashed = true;
+          def.knockedDownTimer = 105;
+          def.poisoned = false;
+          def.slideVx = seq.shootDir * 12;
+          spawnSparks(def.x, def.footY - def.h * 0.55, "#e879f9", 18);
+          screenShake = 15;
+        }
+        if (seq.frame >= seq.slashFrames) {
+          if (rollSkillDefended(p, def, seq.type)) { deflectSkillBall(p, def); continue; }
+          seq.stage = "JUMP"; seq.frame = 0;
+          p.vx = -seq.shootDir * 4.4;
+          p.vy = seq.jumpVy;
+        }
+      } else if (seq.stage === "CHOKE_STOMP") {
         if (Math.floor(seq.frame) % 8 === 0) spawnBrawlSmoke(def ? def.x : p.x, FLOOR_Y - 10);
         if (seq.frame >= seq.stompFrames) {
           if (rollSkillDefended(p, def, seq.type)) { deflectSkillBall(p, def); continue; }
@@ -1990,7 +2208,6 @@ function stepPlay() {
       p.x = da.startX + (da.targetX - da.startX) * da.progress;
       p.footY = (da.startY + (da.targetY - da.startY) * da.progress) - Math.sin(da.progress * Math.PI) * da.arcH;
 
-      // 扣籃技能（除 Kawhi 100% 必進與強制隔扣 POSTER_DUNK 外）在對手有防守動作時 20% 機率被防住
       if (da.frame === 1 && !["NORMAL", "POSTER_DUNK", "KAWHI_CYBORG_DUNK"].includes(da.style) && rollSkillDefended(p, def, da.style)) {
         deflectSkillBall(p, def);
         continue;
@@ -2075,7 +2292,7 @@ function stepPlay() {
   if (ball.owner !== null && players[ball.owner]) {
     const h = players[ball.owner];
     ball.dribblePhase += (h.sprinting ? 0.36 : 0.26);
-    if (h.dunkAnim || h.postDrive || (h.skillSeq && !["WAIT_REF", "DREAM_FOOTWORK", "SPIT_POISON", "RAPID_DRIBBLE", "CHOKE_STOMP", "MOB_BEAT", "GUN_SPRAY", "THROW_GRENADE", "WEREWOLF_HOWL", "FLASH_5X", "WAIT_CAR"].includes(h.skillSeq.stage))) {
+    if (h.dunkAnim || h.postDrive || (h.skillSeq && !["WAIT_REF", "DREAM_FOOTWORK", "SPIT_POISON", "RAPID_DRIBBLE", "CHOKE_STOMP", "MOB_BEAT", "GUN_SPRAY", "THROW_GRENADE", "WEREWOLF_HOWL", "FLASH_5X", "WAIT_CAR", "HELI_CRASH", "REAPER_SLASH"].includes(h.skillSeq.stage))) {
       [ball.x, ball.y] = h.handBallPos;
     } else {
       ball.x = h.x + h.facing * (h.charging ? 12 : h.arm * 0.65);
@@ -2085,7 +2302,7 @@ function stepPlay() {
     ball.trail.push([ball.x, ball.y]);
     if (ball.trail.length > 14) ball.trail.shift();
     if (ball.guaranteedMake && Math.random() < 0.45) {
-      spawnSparks(ball.x, ball.y, ball.effectTheme === "AURORA_ICE" ? "#00f5ff" : "#fbbf24", 1);
+      spawnSparks(ball.x, ball.y, ball.effectTheme === "AURORA_ICE" ? "#00f5ff" : (ball.effectTheme === "REAPER" ? "#a855f7" : "#fbbf24"), 1);
     }
     ball.vy += GRAVITY; ball.x += ball.vx; ball.y += ball.vy;
 
