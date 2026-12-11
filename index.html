@@ -68,39 +68,56 @@
       width: 960px;
       max-width: 100%;
       display: none;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
+      flex-direction: column;
+      gap: 8px;
       padding: 6px 4px;
       touch-action: none;
     }
     .touch-pad.active {
       display: flex;
     }
+    .player-pad {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 6px 8px;
+    }
+    .pad-tag {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+    .pad-tag.p1 { background: rgba(255, 71, 87, 0.25); color: #fda4af; }
+    .pad-tag.p2 { background: rgba(30, 144, 255, 0.25); color: #93c5fd; }
     .move-group, .action-group {
       display: flex;
-      gap: 10px;
+      gap: 6px;
       align-items: center;
       flex-wrap: wrap;
     }
     .t-btn {
-      min-width: 64px;
-      height: 58px;
-      padding: 0 14px;
-      border-radius: 14px;
-      border: 2px solid rgba(255, 255, 255, 0.18);
-      background: rgba(30, 41, 59, 0.92);
+      min-width: 48px;
+      height: 46px;
+      padding: 0 10px;
+      border-radius: 10px;
+      border: 1.5px solid rgba(255, 255, 255, 0.18);
+      background: rgba(30, 41, 59, 0.95);
       color: #f8fafc;
-      font-size: 14px;
+      font-size: 12px;
       font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
     }
     .t-btn.pressed {
-      transform: scale(0.94);
+      transform: scale(0.95);
       background: #2563eb;
       border-color: #93c5fd;
     }
@@ -112,14 +129,11 @@
     .t-btn.steal.pressed { background: #dc2626; }
     .t-btn.skill { background: rgba(109, 40, 217, 0.95); border-color: #fde047; color: #fef08a; }
     .t-btn.skill.pressed { background: #7c3aed; }
-    @media (max-width: 768px) {
-      .t-btn { min-width: 56px; height: 54px; font-size: 13px; }
-    }
   </style>
 </head>
 <body>
   <div class="topbar">
-    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Mobile Touch Ready</div>
+    <div><strong>30 NBA Stars 1v1 Streetball</strong> — Dual Touch Controls &amp; Tuned Speed</div>
     <div>
       <button class="btn secondary" id="btnTouchToggle">Touch Pad: ON</button>
       <button class="btn secondary" id="btnMode">Mode: 2P Local</button>
@@ -131,21 +145,38 @@
   <canvas id="game" width="960" height="540" tabindex="0"></canvas>
 
   <div class="touch-pad active" id="touchPad">
-    <div class="move-group">
-      <button class="t-btn" id="tLeft">◀ LEFT</button>
-      <button class="t-btn" id="tRight">RIGHT ▶</button>
+    <div class="player-pad">
+      <div class="move-group">
+        <span class="pad-tag p1">1P</span>
+        <button class="t-btn" id="p1Left">◀</button>
+        <button class="t-btn" id="p1Right">▶</button>
+      </div>
+      <div class="action-group">
+        <button class="t-btn jump" id="p1Jump">JUMP</button>
+        <button class="t-btn shoot" id="p1Shoot">SHOOT</button>
+        <button class="t-btn steal" id="p1Steal">STEAL</button>
+        <button class="t-btn skill" id="p1Skill">SKILL</button>
+      </div>
     </div>
-    <div class="action-group">
-      <button class="t-btn jump" id="tJump">JUMP</button>
-      <button class="t-btn shoot" id="tShoot">SHOOT/GUARD</button>
-      <button class="t-btn steal" id="tSteal">STEAL</button>
-      <button class="t-btn skill" id="tSkill">SKILL</button>
+
+    <div class="player-pad">
+      <div class="move-group">
+        <span class="pad-tag p2">2P</span>
+        <button class="t-btn" id="p2Left">◀</button>
+        <button class="t-btn" id="p2Right">▶</button>
+      </div>
+      <div class="action-group">
+        <button class="t-btn jump" id="p2Jump">JUMP</button>
+        <button class="t-btn shoot" id="p2Shoot">SHOOT</button>
+        <button class="t-btn steal" id="p2Steal">STEAL</button>
+        <button class="t-btn skill" id="p2Skill">SKILL</button>
+      </div>
     </div>
   </div>
 
   <div class="controls-info">
     PC: 1P [A/D] Move (2x Tap Sprint) · [W] Jump · [S] Shoot/Guard · [E] Steal · [Q] Skill | 2P [←/→] · [↑] · [↓] · [.] · [/]<br/>
-    Mobile: Use Left/Right to Move (Double-Tap to Sprint) &amp; Right Buttons to Jump, Shoot/Guard, Steal, or Skill.
+    Mobile: Both 1P &amp; 2P have full touch buttons below · Tap left/right selection cards to switch stars.
   </div>
 
 <script>
@@ -532,12 +563,7 @@ function releaseSkillShot(p, skillType) {
   ball.targetHoop = hoop;
   ball.shotIs3pt = skillType !== "REF_FOUL" && (dxRim > 310 || skillType === "HARDEN_INFINITE_STEPBACK");
 
-  let flight = 44 + dxRim * 0.025;
-  if (skillType === "DIRK_FLAMINGO") flight = 86;
-  else if (skillType === "FUNDAMENTAL_BANK") flight = 56;
-  else if (skillType === "SKY_HOOK") flight = 62;
-  else if (skillType === "HARDEN_INFINITE_STEPBACK") flight = 54;
-
+  const flight = Math.max(38, Math.min(68, 40 + dxRim * 0.025));
   const targetX = skillType === "FUNDAMENTAL_BANK" ? hoop.boardX : hoop.rimX;
   const targetY = skillType === "FUNDAMENTAL_BANK" ? hoop.rimY - 22 : hoop.rimY - 8;
   const dyRim = targetY - ball.y;
@@ -816,7 +842,7 @@ function triggerOffense(p) {
   ball.effectTheme = "FLAME";
   ball.targetHoop = hoop;
 
-  const flight = 44 + dxRim * 0.032;
+  const flight = Math.max(36, Math.min(64, 38 + dxRim * 0.025));
   if (currySkill) {
     const dyRim = (hoop.rimY - 8) - ball.y;
     ball.vx = (hoop.rimX - ball.x) / flight;
@@ -845,17 +871,17 @@ function triggerOffense(p) {
     return;
   }
 
-  const powerErr = (p.power - 0.62) * 3.5;
+  const powerErr = (p.power - 0.62) * 3.0;
   const assist = Math.max(0, (p.shoot - 55) / 48);
-  let inaccuracy = Math.max(0.08, (100 - p.shoot) * 0.04);
-  if (dxRim > 480 && p.shoot < 95) inaccuracy += 1.6;
+  let inaccuracy = Math.max(0.08, (100 - p.shoot) * 0.035);
+  if (dxRim > 480 && p.shoot < 95) inaccuracy += 1.4;
   if (contested) {
-    inaccuracy += (def.def / 100) * 1.4;
+    inaccuracy += (def.def / 100) * 1.2;
     showBanner(`CONTESTED SHOT! (#${def.number})`, 70, "#ff6b81");
   }
 
   ball.vx = (idealVx + powerErr * (1 - assist) + (Math.random() * 2 - 1) * inaccuracy) * shootDir;
-  ball.vy = idealVy + (Math.random() * 2 - 1) * inaccuracy * 0.6;
+  ball.vy = idealVy + (Math.random() * 2 - 1) * inaccuracy * 0.5;
   p.power = 0;
 }
 
@@ -1570,8 +1596,8 @@ function drawSelect() {
   ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 14px Arial";
   ctx.fillText(
     vsBot
-      ? "1P vs BOT: [A/D] Switch Star  |  Press [S] or [ENTER] to Start Immediately!"
-      : "2P Local: 1P [A/D] Switch, [S] Ready  |  2P [←/→] Switch, [↓] Ready  |  [ENTER] Start",
+      ? "1P vs BOT: Tap Cards to Switch · Press [S] or [ENTER] to Start!"
+      : "2P Local: Tap Cards to Switch · 1P [S] / 2P [↓] Ready · [ENTER] Start",
     WIDTH / 2, 74
   );
 
@@ -1600,7 +1626,7 @@ function drawSelect() {
     ctx.fillText(`SKILL: ${star.skillName}`, c.x + 160, 402);
 
     ctx.fillStyle = c.ready ? "#2ed573" : "#94a3b8"; ctx.font = "bold 20px Arial";
-    ctx.fillText(c.ready ? "READY!" : "Press [↓] to Ready", c.x + 160, 455);
+    ctx.fillText(c.ready ? "READY!" : "Tap Card to Switch", c.x + 160, 455);
   }
 }
 
@@ -1617,62 +1643,62 @@ function drawGameOver() {
 
 function stepPlay() {
   const tScale = getTimeScale();
-  const dt = (1 / 60) * tScale;
+  const dt = 1 / 60;
 
   for (const h of [leftHoop, rightHoop]) {
-    if (h.netSwish > 0.01) { h.netPhase += 0.38 * tScale; h.netSwish *= Math.pow(0.94, tScale); }
+    if (h.netSwish > 0.01) { h.netPhase += 0.38; h.netSwish *= 0.94; }
     else h.netSwish = 0;
   }
 
   for (let i = blockEffects.length - 1; i >= 0; i--) {
     const be = blockEffects[i];
-    be.r += 2.8 * tScale;
-    be.life -= 1 * tScale;
+    be.r += 2.8;
+    be.life -= 1;
     if (be.life <= 0) blockEffects.splice(i, 1);
   }
 
   for (let i = sparkParticles.length - 1; i >= 0; i--) {
     const sp = sparkParticles[i];
-    sp.x += sp.vx * tScale;
-    sp.y += sp.vy * tScale;
-    sp.vy += GRAVITY * 0.35 * tScale;
-    sp.life -= 1 * tScale;
+    sp.x += sp.vx;
+    sp.y += sp.vy;
+    sp.vy += GRAVITY * 0.35;
+    sp.life -= 1;
     if (sp.life <= 0) sparkParticles.splice(i, 1);
   }
 
   for (let i = bloodParticles.length - 1; i >= 0; i--) {
     const bp = bloodParticles[i];
-    bp.x += bp.vx * tScale; bp.y += bp.vy * tScale; bp.vy += GRAVITY * 0.45 * tScale; bp.life -= 1 * tScale;
+    bp.x += bp.vx; bp.y += bp.vy; bp.vy += GRAVITY * 0.45; bp.life -= 1;
     if (bp.life <= 0) bloodParticles.splice(i, 1);
   }
 
   for (let i = bulletParticles.length - 1; i >= 0; i--) {
     const b = bulletParticles[i];
-    b.x += b.vx * tScale;
-    b.y += b.vy * tScale;
-    b.life -= 1 * tScale;
+    b.x += b.vx;
+    b.y += b.vy;
+    b.life -= 1;
     if (b.life <= 0) bulletParticles.splice(i, 1);
   }
 
   for (let i = brawlSmokeParticles.length - 1; i >= 0; i--) {
     const sm = brawlSmokeParticles[i];
-    sm.x += sm.vx * tScale;
-    sm.y += sm.vy * tScale;
-    sm.r += 0.35 * tScale;
-    sm.life -= 1 * tScale;
+    sm.x += sm.vx;
+    sm.y += sm.vy;
+    sm.r += 0.35;
+    sm.life -= 1;
     if (sm.life <= 0) brawlSmokeParticles.splice(i, 1);
   }
 
   for (let i = explosionEffects.length - 1; i >= 0; i--) {
     const ex = explosionEffects[i];
-    ex.r += 5.2 * tScale; ex.life -= 1 * tScale;
+    ex.r += 5.2; ex.life -= 1;
     if (ex.life <= 0) explosionEffects.splice(i, 1);
   }
 
   if (grenadeObj) {
-    grenadeObj.x += grenadeObj.vx * tScale;
-    grenadeObj.vy += GRAVITY * 0.75 * tScale;
-    grenadeObj.y += grenadeObj.vy * tScale;
+    grenadeObj.x += grenadeObj.vx;
+    grenadeObj.vy += GRAVITY * 0.75;
+    grenadeObj.y += grenadeObj.vy;
     if (grenadeObj.y >= FLOOR_Y - 8) {
       spawnExplosion(grenadeObj.x, FLOOR_Y - 28);
       const victim = players[grenadeObj.victimIdx];
@@ -1687,7 +1713,7 @@ function stepPlay() {
   }
 
   if (sportsCar) {
-    sportsCar.x += sportsCar.vx * tScale;
+    sportsCar.x += sportsCar.vx;
     const victim = players[1 - (sportsCar.dir === 1 ? 0 : 1)];
     if (victim && !sportsCar.hitDone && Math.abs(sportsCar.x - victim.x) < 86) {
       sportsCar.hitDone = true;
@@ -1703,14 +1729,14 @@ function stepPlay() {
   }
 
   if (referee) {
-    referee.timer -= 1 * tScale;
+    referee.timer -= 1;
     const victim = players[referee.victimIdx];
     if (victim && referee.action === "WALK") {
-      referee.walkPhase += 0.45 * tScale;
+      referee.walkPhase += 0.45;
       const targetX = victim.x - referee.facing * 26;
       const dxR = targetX - referee.x;
       if (Math.abs(dxR) > 6) {
-        referee.x += Math.sign(dxR) * 7.5 * tScale;
+        referee.x += Math.sign(dxR) * 7.5;
       } else {
         referee.action = "SHOVE";
         victim.knockedDownTimer = 95;
@@ -1746,17 +1772,17 @@ function stepPlay() {
   for (const p of players) {
     if (!p) continue;
     const def = players[1 - p.idx];
-    if (p.stealCd > 0) p.stealCd -= 1 * tScale;
-    if (p.stealAnim > 0) p.stealAnim -= 1 * tScale;
-    if (p.skillTimer > 0) p.skillTimer -= 1 * tScale;
-    if (p.sgaShotPoseTimer > 0) p.sgaShotPoseTimer -= 1 * tScale;
-    if (p.poseTimer > 0) { p.poseTimer -= 1 * tScale; if (p.poseTimer <= 0 && !p.skillSeq) p.specialPose = null; }
+    if (p.stealCd > 0) p.stealCd -= 1;
+    if (p.stealAnim > 0) p.stealAnim -= 1;
+    if (p.skillTimer > 0) p.skillTimer -= 1;
+    if (p.sgaShotPoseTimer > 0) p.sgaShotPoseTimer -= 1;
+    if (p.poseTimer > 0) { p.poseTimer -= 1; if (p.poseTimer <= 0 && !p.skillSeq) p.specialPose = null; }
 
     if (p.knockedDownTimer > 0) {
-      p.knockedDownTimer -= 1 * tScale;
+      p.knockedDownTimer -= 1;
       if (p.knockedDownTimer <= 0) p.poisoned = false;
-      if (Math.abs(p.slideVx) > 0.2) { p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.slideVx * tScale)); p.slideVx *= Math.pow(0.90, tScale); }
-      p.vy += GRAVITY * tScale; p.footY += p.vy * tScale;
+      if (Math.abs(p.slideVx) > 0.2) { p.x = Math.max(55, Math.min(WIDTH - 55, p.x + p.slideVx)); p.slideVx *= 0.90; }
+      p.vy += GRAVITY; p.footY += p.vy;
       if (p.footY >= FLOOR_Y) { p.footY = FLOOR_Y; p.vy = 0; }
       continue;
     }
@@ -1986,35 +2012,35 @@ function stepPlay() {
 
     if (p.sprinting) {
       if (moveDir !== p.sprintDir || moveDir === 0 || p.charging || p.guarding || p.stamina <= 0) p.sprinting = false;
-      else p.stamina = Math.max(0, p.stamina - 0.9 * tScale);
+      else p.stamina = Math.max(0, p.stamina - 0.9);
     } else {
-      p.stamina = Math.min(100, p.stamina + 0.55 * tScale);
+      p.stamina = Math.min(100, p.stamina + 0.55);
     }
 
     if (p.charging) {
-      p.vx = p.gatherSteps > 0 ? (p.gatherSteps -= 1 * tScale, p.gatherVx * Math.max(0, p.gatherSteps / 16)) : 0;
+      p.vx = p.gatherSteps > 0 ? (p.gatherSteps -= 1, p.gatherVx * Math.max(0, p.gatherSteps / 16)) : 0;
       p.facing = p.targetHoop.rimX > p.x ? 1 : -1;
-      p.power = Math.min(1, p.power + 0.025 * tScale);
+      p.power = Math.min(1, p.power + 0.025);
     } else {
-      p.vx = moveDir * p.speed * (p.guarding ? 0.85 : (p.sprinting ? 1.48 : 1.0));
+      p.vx = moveDir * p.speed * (p.guarding ? 0.85 : (p.sprinting ? 1.45 : 1.0));
       if (keysDown.has(jumpK) && p.footY >= FLOOR_Y) p.vy = -p.jump;
       if (p.vx > 0) p.facing = 1;
       else if (p.vx < 0) p.facing = -1;
     }
 
-    p.walkPhase = Math.abs(p.vx) > 0.1 && p.footY >= FLOOR_Y - 1 ? p.walkPhase + (p.sprinting ? 0.48 : 0.34) * tScale : 0;
-    p.vy += GRAVITY * tScale;
-    p.x = Math.max(45, Math.min(WIDTH - 45, p.x + p.vx * tScale));
-    p.footY += p.vy * tScale;
+    p.walkPhase = Math.abs(p.vx) > 0.1 && p.footY >= FLOOR_Y - 1 ? p.walkPhase + (p.sprinting ? 0.45 : 0.32) : 0;
+    p.vy += GRAVITY;
+    p.x = Math.max(45, Math.min(WIDTH - 45, p.x + p.vx));
+    p.footY += p.vy;
     if (p.footY >= FLOOR_Y) { p.footY = FLOOR_Y; p.vy = 0; }
   }
 
-  if (ball.pickupCd > 0) ball.pickupCd -= 1 * tScale;
+  if (ball.pickupCd > 0) ball.pickupCd -= 1;
   ball.prevY = ball.y;
 
   if (ball.owner !== null && players[ball.owner]) {
     const h = players[ball.owner];
-    ball.dribblePhase += (h.sprinting ? 0.38 : 0.28) * tScale;
+    ball.dribblePhase += (h.sprinting ? 0.36 : 0.26);
     if (h.dunkAnim || h.postDrive || (h.skillSeq && !["WAIT_REF", "DREAM_FOOTWORK", "SPIT_POISON", "RAPID_DRIBBLE", "CHOKE_STOMP", "MOB_BEAT", "GUN_SPRAY", "THROW_GRENADE", "WEREWOLF_HOWL", "FLASH_5X", "WAIT_CAR"].includes(h.skillSeq.stage))) {
       [ball.x, ball.y] = h.handBallPos;
     } else {
@@ -2027,7 +2053,7 @@ function stepPlay() {
     if (ball.guaranteedMake && Math.random() < 0.45) {
       spawnSparks(ball.x, ball.y, ball.effectTheme === "AURORA_ICE" ? "#00f5ff" : "#fbbf24", 1);
     }
-    ball.vy += GRAVITY * tScale; ball.x += ball.vx * tScale; ball.y += ball.vy * tScale;
+    ball.vy += GRAVITY; ball.x += ball.vx; ball.y += ball.vy;
 
     if (ball.vy > 0 && !ball.scored && ball.selfAlleyOopOwner === null) {
       ball.pickupCd = 0;
@@ -2253,15 +2279,16 @@ window.addEventListener("keyup", (e) => {
   triggerRelease(e.code);
 });
 
-// 綁定手機觸控按鍵
 function bindTouchButton(el, code, isMomentary = false) {
   const onDown = (e) => {
     e.preventDefault();
     el.classList.add("pressed");
-    if (gameState === "SELECT" && (code === "KeyE" || code === "KeyQ")) {
-      // 選角畫面按 STEAL 切下一個角色，按 SKILL 直接準備/開賽
-      if (code === "KeyE") triggerPress("KeyD");
-      else triggerPress("KeyS");
+    if (gameState === "SELECT") {
+      if (code === "KeyE" || code === "Period") {
+        triggerPress(code === "Period" ? "ArrowRight" : "KeyD");
+      } else if (code === "KeyQ" || code === "Slash") {
+        triggerPress(code === "Slash" ? "ArrowDown" : "KeyS");
+      }
       return;
     }
     if (gameState === "GAMEOVER") {
@@ -2287,14 +2314,22 @@ function bindTouchButton(el, code, isMomentary = false) {
   el.addEventListener("pointerleave", onUp, { passive: false });
 }
 
-bindTouchButton(document.getElementById("tLeft"), "KeyA", false);
-bindTouchButton(document.getElementById("tRight"), "KeyD", false);
-bindTouchButton(document.getElementById("tJump"), "KeyW", false);
-bindTouchButton(document.getElementById("tShoot"), "KeyS", false);
-bindTouchButton(document.getElementById("tSteal"), "KeyE", true);
-bindTouchButton(document.getElementById("tSkill"), "KeyQ", true);
+// 1P 觸控按鈕
+bindTouchButton(document.getElementById("p1Left"), "KeyA", false);
+bindTouchButton(document.getElementById("p1Right"), "KeyD", false);
+bindTouchButton(document.getElementById("p1Jump"), "KeyW", false);
+bindTouchButton(document.getElementById("p1Shoot"), "KeyS", false);
+bindTouchButton(document.getElementById("p1Steal"), "KeyE", true);
+bindTouchButton(document.getElementById("p1Skill"), "KeyQ", true);
 
-// 選角畫面直接點擊左右卡片切換 1P 角色
+// 2P 觸控按鈕
+bindTouchButton(document.getElementById("p2Left"), "ArrowLeft", false);
+bindTouchButton(document.getElementById("p2Right"), "ArrowRight", false);
+bindTouchButton(document.getElementById("p2Jump"), "ArrowUp", false);
+bindTouchButton(document.getElementById("p2Shoot"), "ArrowDown", false);
+bindTouchButton(document.getElementById("p2Steal"), "Period", true);
+bindTouchButton(document.getElementById("p2Skill"), "Slash", true);
+
 canvas.addEventListener("pointerdown", (e) => {
   canvas.focus();
   if (gameState !== "SELECT") return;
