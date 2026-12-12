@@ -994,7 +994,7 @@ function endGame(winner) {
   gameState = "GAMEOVER";
 }
 
-// 溫和版電腦 AI：大幅降低蓋火鍋與抄球頻率，給玩家足夠的出手與進攻空間
+// 平衡版電腦 AI：進攻果斷、防守有壓迫感，但蓋火鍋與抄球頻率合理不無解
 function updateBot(bot) {
   if (!vsBot || !bot || gameState !== "PLAY" || bot.knockedDownTimer > 0 || bot.skillSeq || bot.dunkAnim || bot.postDrive) return;
   if (botCooldown > 0) { botCooldown--; return; }
@@ -1009,75 +1009,88 @@ function updateBot(bot) {
   keysDown.delete("ArrowUp");
   bot.guarding = false;
 
+  // 1. 持球進攻
   if (ball.owner === bot.idx) {
     if (bot.mustClear) {
       keysDown.add("ArrowRight");
+      if (bot.stamina > 25) { bot.sprinting = true; bot.sprintDir = 1; }
       return;
     }
 
-    if (bot.energy >= 100 && Math.random() < 0.03) {
+    if (bot.energy >= 100 && Math.random() < 0.08) {
       activateSkill(bot);
-      botCooldown = 30;
+      botCooldown = 24;
       return;
     }
 
     const distRim = Math.abs(dx);
-    if (distRim < bot.dunkDist - 35 && bot.footY >= FLOOR_Y && Math.random() < 0.04) {
+    if (distRim < bot.dunkDist - 25 && bot.footY >= FLOOR_Y && Math.random() < 0.09) {
       bot.vy = -bot.jump;
       bot.facing = dir;
       return;
     }
     if (bot.footY < FLOOR_Y - 12 && distRim < bot.dunkDist) {
       triggerOffense(bot);
-      botCooldown = 35;
+      botCooldown = 24;
       return;
     }
 
-    if (distRim > 195) {
+    if (distRim > 185) {
       keysDown.add(dir > 0 ? "ArrowRight" : "ArrowLeft");
+      if (bot.stamina > 40 && Math.random() < 0.15) {
+        bot.sprinting = true;
+        bot.sprintDir = dir;
+      }
     }
 
-    if (distRim <= 280 && !bot.charging && Math.random() < 0.04) {
+    if (distRim <= 290 && !bot.charging && Math.random() < 0.065) {
       bot.charging = true;
       bot.facing = dir;
-      if (bot.footY >= FLOOR_Y) bot.vy = -bot.jump * 0.85;
-    } else if (bot.charging && bot.power >= 0.60) {
+      if (bot.footY >= FLOOR_Y) bot.vy = -bot.jump * 0.88;
+    } else if (bot.charging && bot.power >= 0.62) {
       triggerOffense(bot);
-      botCooldown = 35;
+      botCooldown = 22;
     }
     return;
   }
 
+  // 2. 無人持球（積極衝搶籃板）
   if (ball.owner === null) {
-    if (Math.abs(ball.x - bot.x) > 35) {
-      keysDown.add(ball.x > bot.x ? "ArrowRight" : "ArrowLeft");
+    if (Math.abs(ball.x - bot.x) > 24) {
+      const bDir = ball.x > bot.x ? 1 : -1;
+      keysDown.add(bDir > 0 ? "ArrowRight" : "ArrowLeft");
+      if (bot.stamina > 25) { bot.sprinting = true; bot.sprintDir = bDir; }
     }
-    if (Math.abs(ball.x - bot.x) < 70 && ball.y < FLOOR_Y - 55 && bot.footY >= FLOOR_Y && Math.random() < 0.08) {
+    if (Math.abs(ball.x - bot.x) < 76 && ball.y < FLOOR_Y - 50 && bot.footY >= FLOOR_Y && Math.random() < 0.20) {
       bot.vy = -bot.jump;
-      botCooldown = 25;
+      botCooldown = 18;
     }
     return;
   }
 
+  // 3. 防守 1P：保持適中距離給壓迫感，蓋帽與抄球機率平衡
   if (opp) {
     const defDist = opp.x - bot.x;
     const absDist = Math.abs(defDist);
     bot.facing = defDist >= 0 ? 1 : -1;
 
-    if (absDist > 85) {
-      keysDown.add(defDist > 0 ? "ArrowRight" : "ArrowLeft");
-    } else if (absDist < 65 && Math.random() < 0.35) {
+    if (absDist > 58) {
+      const chaseDir = defDist > 0 ? 1 : -1;
+      keysDown.add(chaseDir > 0 ? "ArrowRight" : "ArrowLeft");
+      if (absDist > 115 && bot.stamina > 35) { bot.sprinting = true; bot.sprintDir = chaseDir; }
+    } else {
       bot.guarding = true;
     }
 
-    if (absDist < 75 && (opp.charging || opp.footY < FLOOR_Y - 15) && bot.footY >= FLOOR_Y && Math.random() < 0.015) {
-      bot.vy = -bot.jump * 0.9;
-      botCooldown = 45;
+    if (absDist < 80 && (opp.charging || opp.footY < FLOOR_Y - 15) && bot.footY >= FLOOR_Y && Math.random() < 0.055) {
+      bot.vy = -bot.jump * 0.95;
+      bot.guarding = true;
+      botCooldown = 35;
     }
 
-    if (absDist < 58 && Math.random() < 0.006) {
+    if (absDist < 60 && Math.random() < 0.012) {
       trySteal(bot);
-      botCooldown = 60;
+      botCooldown = 45;
     }
   }
 }
